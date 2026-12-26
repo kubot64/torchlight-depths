@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------- sound: everything is synthesized, nothing starts before a tap.
-// the first tap, click or key anywhere turns it on; the corner button mutes, and a mute stays until that button is pressed again
+// the first tap, click or key anywhere turns it on; the corner button mutes, and a mute stays until that button is pressed again.
+// it only lives as long as the page is really drawn: every frame allows it one more second, so it dies by itself when the frames stop, whatever the app does with the page
 const Snd = (() => {
-  let ac = null, out = null, wet = null, noise = null, muted = false, last = {}, quiet = null, tries = 0, stall = 0, seen = -1, clock = 0, tried = -1e9;
+  let ac = null, out = null, wet = null, noise = null, muted = false, last = {}, quiet = null, tries = 0, stall = 0, seen = -1, clock = 0, tried = -1e9, life = null, fed = -1, drawn = -1e9, touched = 0, away = false;
   function init() {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     try { ac = new AC(); } catch (e) { ac = null; return false; }
@@ -10,7 +11,7 @@ const Snd = (() => {
     // a phone speaker has no bass: lift the middle, then round the peaks off softly, which also gives low thuds overtones it can play
     const cut = ac.createBiquadFilter(); cut.type = 'highpass'; cut.frequency.value = 60; const lift = ac.createBiquadFilter(); lift.type = 'highshelf'; lift.frequency.value = 700; lift.gain.value = 5;
     const push = ac.createGain(); push.gain.value = 2.4; const soft = ac.createWaveShaper(), curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 2.6) * 0.86; } soft.curve = curve; const pad = ac.createGain(); pad.gain.value = 1 / 2.6;
-    out = ac.createGain(); out.gain.value = 0.0001; out.connect(comp); comp.connect(cut); cut.connect(lift); lift.connect(push); push.connect(pad); pad.connect(soft); soft.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = 0.0001; out.connect(comp); comp.connect(cut); cut.connect(lift); lift.connect(push); push.connect(pad); pad.connect(soft); life = ac.createGain(); life.gain.value = 0; fed = -1; soft.connect(life); life.connect(ac.destination);
     // stone-room reverb from decaying noise
     const len = ac.sampleRate * 1.6 | 0, ir = ac.createBuffer(2, len, ac.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
@@ -79,38 +80,58 @@ const Snd = (() => {
     scare: v => hiss('bandpass', 380, 1500, 0.7, 0.32, 0.26 * v, 0, 0.08),
     death: v => { tone('sawtooth', 220, 50, 1.3, 0.16 * v, 0, 0.02); tone('sine', 110, 32, 1.6, 0.4 * v); },
   };
+  const now = () => performance.now(), phone = () => navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
   // heard only while the browser really runs the audio clock, so the corner icon never claims more than that
   const live = () => !!ac && !muted && ac.state === 'running' && stall < 3;
-  // an iPhone with its silent switch on mutes Web Audio, but not a page that is playing media: so play a loop of silence beside it
+  // an iPhone with its silent switch on mutes Web Audio, but not a page that is playing media: so play eight seconds of silence beside it.
+  // it does not loop: feed() winds it back while the page is drawn, otherwise it runs out
   function silence() {
-    const rate = 8000, n = rate, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), str = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
-    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    const rate = 8000, n = rate * 8, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), str = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
     let t = ''; for (let i = 0; i < b.length; i++) t += String.fromCharCode(b[i]);
-    const a = document.createElement('audio'); a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny'); a.disableRemotePlayback = true; a.loop = true; a.preload = 'auto'; a.src = 'data:audio/wav;base64,' + btoa(t); return a;
+    const a = document.createElement('audio'); a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny'); a.disableRemotePlayback = true; a.preload = 'auto'; a.src = 'data:audio/wav;base64,' + btoa(t); return a;
   }
   const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { } };
   const calm = p => { if (p && p.catch) p.catch(() => { }); };
-  const level = () => { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(muted ? 0.0001 : 1, ac.currentTime, 0.05); };
+  // the full stop: nothing is left that could go on sounding
+  function kill() {
+    const old = ac, q = quiet; ac = quiet = null; stall = tries = 0;
+    if (old) { try { life.gain.cancelScheduledValues(0); life.gain.value = 0; life.disconnect(); } catch (e) { } try { calm(old.close()); } catch (e) { } }
+    if (q) try { q.pause(); q.removeAttribute('src'); q.load(); } catch (e) { }
+    session('auto');
+  }
   // everything a phone wants to happen inside the tap itself
   function wake() {
+    away = false; if (ac && (ac.state === 'closed' || stall >= 3 || tries >= 3)) kill(); // a stuck one is thrown away
     session('playback');
     try { quiet = quiet || silence(); if (quiet.paused) calm(quiet.play()); } catch (e) { }
-    if (ac && (ac.state === 'closed' || stall >= 3 || tries >= 3)) { const old = ac; ac = null; try { calm(old.close()); } catch (e) { } } // a stuck one is thrown away
     if (!ac && !init()) return;
-    if (ac.state !== 'running') { const now = performance.now(); if (now - tried > 600) { tries++; tried = now; } calm(ac.resume()); } // one tap sends several events
+    if (ac.state !== 'running') { if (now() - tried > 600) { tries++; tried = now(); } calm(ac.resume()); } // one tap sends several events
     try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0); } catch (e) { }
-    level();
+    out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(1, ac.currentTime, 0.05);
   }
-  function rest() { try { if (quiet) quiet.pause(); } catch (e) { } if (ac && ac.state === 'running') calm(ac.suspend()); }
+  function feed() {
+    const t = ac.currentTime; if (fed >= 0 && t - fed < 0.15) return; fed = t;
+    const g = life.gain; g.cancelScheduledValues(t); g.setValueAtTime(1, t); g.setValueAtTime(1, t + 0.8); g.linearRampToValueAtTime(0, t + 1.1);
+    try { if (quiet && !quiet.paused && quiet.currentTime > 4) quiet.currentTime = 0; } catch (e) { }
+  }
+  const IDLE = 180; // on a phone, seconds without a touch before the sound goes to sleep: the last resort for a page that is covered but still drawn
+  const leave = () => { if (ac) { away = !muted; kill(); } };
+  // no frame for a while and nobody told us: let go of the phone's audio altogether
+  setInterval(() => { if (ac && now() - drawn > 1500) leave(); }, 500);
   return {
     get on() { return live(); }, get muted() { return muted; }, get state() { return ac ? ac.state : 'none'; }, names: Object.keys(lib),
-    gesture() { if (!muted && (!live() || quiet && quiet.paused)) wake(); },
-    toggle() { if (live()) { muted = true; level(); setTimeout(() => { if (muted) { rest(); session('auto'); } }, 250); } else { muted = false; wake(); } },
-    // away from the page: silent. back again: go on, and if the phone refuses, the next tap does it
-    hide() { rest(); },
-    show() { if (ac && !muted) { try { if (quiet) calm(quiet.play()); } catch (e) { } if (ac.state !== 'running') calm(ac.resume()); } },
-    // twice a second: does the clock still move?
-    watch(dt) { if ((clock += dt) < 0.5) return; clock = 0; if (!ac || ac.state !== 'running') { stall = 0; return; } tries = 0; stall = ac.currentTime === seen ? stall + 1 : 0; seen = ac.currentTime; },
+    gesture() { touched = now(); if (!muted && (!live() || quiet && quiet.paused)) { drawn = now(); wake(); } },
+    toggle() { touched = drawn = now(); if (live()) { muted = true; kill(); } else { muted = false; wake(); } },
+    leave, phone,
+    // back again: a phone waits for the next tap, a computer goes on where it was
+    back() { drawn = now(); if (away && !muted && !ac && !phone()) wake(); },
+    // once per drawn frame
+    watch(dt, busy) {
+      drawn = now(); if (busy) touched = drawn; if (ac && ac.state === 'running') feed(); if ((clock += dt) < 0.5) return; clock = 0; if (!ac) return;
+      if (phone() && now() - touched > IDLE * 1000) { leave(); return; }
+      if (ac.state !== 'running') { stall = 0; return; } tries = 0; stall = ac.currentTime === seen ? stall + 1 : 0; seen = ac.currentTime; // does the clock still move?
+    },
     // dist fades far sounds; the same sound is never stacked within a few milliseconds
     play(name, vol = 1, dist = 0) {
       if (!live()) return;

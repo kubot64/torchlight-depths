@@ -6,7 +6,7 @@ const Hud = window.Hud = (() => {
   for (const k in src) F[k] = src[k].match(/../g).map(h => parseInt(h, 16));
   const SP = { // sprites: one letter per picture cell
     heart: ['.oo...oo.', 'orro.orro', 'orwrorrro', 'orrrrrrro', '.orrrrro.', '..orrro..', '...oro...', '....o....'], coin: ['..ooo..', '.oyyyo.', 'oywyygo', 'oywyygo', 'oyyyygo', '.oygyo.', '..ooo..'], skull: ['.ooooo.', 'obbbbbo', 'obobobo', 'obobobo', 'obbobbo', '.obbbo.', '.obobo.', '..ooo..'], stair: ['oooo....', 'obbo....', 'obboooo.', 'occobbo.', '.ooobboo', '...occbo', '....oobo', '......oo'], potion: ['..ooo..', '..odo..', '..obo..', '.orrro.', 'orwrrro', 'orrrrro', '.orrro.', '..ooo..'], hat: ['....oo...', '...ohho..', '...ohho..', '..ohhhho.', '..otttto.', 'ohhhhhhho', '.ooooooo.'],
-    key: ['.ooo.....', 'oyyyooooo', 'oyoyyyyyo', 'oyyyooyoy', '.ooo..o.o'], spk: ['...oo...', '..obo.o.', 'ooobo..o', 'obbbo.oo', 'obbbo.oo', 'ooobo..o', '..obo.o.', '...oo...'], mute: ['...oo...', '..obo...', 'ooobo...', 'obbbo...', 'obbbo...', 'ooobo...', '..obo...', '...oo...'],
+    key: ['.ooo.....', 'oyyyooooo', 'oyoyyyyyo', 'oyyyooyoy', '.ooo..o.o'], spk: ['...bb..b.', '..bbb...b', 'bbbbb.b.b', 'bbbbb.b.b', 'bbbbb.b.b', 'bbbbb.b.b', '..bbb...b', '...bb..b.'], mute: ['...bb....', '..bbb....', 'bbbbb.r.r', 'bbbbb..r.', 'bbbbb.r.r', 'bbbbb....', '..bbb....', '...bb....'],
   };
   const PAL = { o: '#0a0705', r: '#c8342c', w: '#ffc9b0', y: '#f0b63c', g: '#a86a1c', b: '#d9ceb4', c: '#8d8473', d: '#8a5a34', x: '#3a1a1a', h: '#b5392a', t: '#e0b04a' };
   const HAT = [{ h: '#b5392a', t: '#e0b04a' }, { h: '#4a7fc4', t: '#dbe8f2' }], GREY = { h: '#4a4540', t: '#6b645a' };
@@ -15,7 +15,8 @@ const Hud = window.Hud = (() => {
   const width = (t, k) => t.length * 6 * k - k;
   const text = (c, t, x, y, k, col, al = 1) => { c.globalAlpha = al; for (const pass of [0, 1]) { c.fillStyle = pass ? col : '#080504'; let X = x; for (const ch of t) { const g = F[ch] || F[' ']; for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) if (g[i] >> j & 1) { if (pass) c.fillRect(X + i * k, y + j * k, k, k); else c.fillRect(X + i * k - k, y + j * k - k, k * 3, k * 3); } X += 6 * k; } } c.globalAlpha = 1; };
   const coarse = () => window.matchMedia && matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-  function soundHint() { const k = Math.max(1, Math.round(S * 0.62)), t = Snd.on ? '' : (coarse() ? 'TAP' : 'CLICK') + ' FOR SOUND', w = t ? width(t, k) + 11 * k + k * 2 : 9 * k, h = 9 * k; sc.width = w; sc.height = h; sc.style.width = w / dpr + 'px'; sc.style.height = h / dpr + 'px'; sx.clearRect(0, 0, w, h); if (t) text(sx, t, k, k, k, '#b9ab8c'); sprite(sx, Snd.on ? 'spk' : 'mute', w - 8 * k, 0, k); }
+  // on a touch screen the mark is drawn about 24 pixels wide, to be seen and hit
+  function soundHint() { const k = Math.max(1, Math.round(S * 0.62)), q = coarse() ? Math.max(k, Math.round(3 * dpr)) : k, t = Snd.on ? '' : (coarse() ? 'TAP' : 'CLICK') + ' FOR SOUND', w = (t ? width(t, k) + 5 * k : 0) + 9 * q, h = 9 * q; sc.width = w; sc.height = h; sc.style.width = w / dpr + 'px'; sc.style.height = h / dpr + 'px'; sx.clearRect(0, 0, w, h); if (t) text(sx, t, k, Math.round((h - 7 * k) / 2), k, '#b9ab8c'); sprite(sx, Snd.on ? 'spk' : 'mute', w - 9 * q, 0, q); }
   return {
     resize(w, h) { dpr = Math.min(3, window.devicePixelRatio || 1); W = Math.round(w * dpr); H = Math.round(h * dpr); cv.width = W; cv.height = H; cv.style.width = w + 'px'; cv.style.height = h + 'px'; S = Math.max(2, Math.round(clamp(Math.min(w, h) / 250, 2.1, 4) * dpr)); last = ''; soundHint(); },
     soundHint,

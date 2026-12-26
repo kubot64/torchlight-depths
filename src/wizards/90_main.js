@@ -20,10 +20,13 @@ cvs.addEventListener('pointerdown', e => {
 cvs.addEventListener('pointermove', e => { const T = In.touch; if (T.id === e.pointerId) { T.x = e.clientX; T.y = e.clientY; const dx = T.x - T.sx, dy = T.y - T.sy, d = Math.hypot(dx, dy); if (d > 46) { T.sx = T.x - dx / d * 46; T.sy = T.y - dy / d * 46; } In.last = Game.real; } });
 const release = e => { const T = In.touch; if (T.id === e.pointerId) { T.id = null; T.on = false; In.last = Game.real; } const p = TP.get(e.pointerId); if (p) { TP.delete(e.pointerId); In.last = Game.real; if (!p.first && e.type === 'pointerup') { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (Math.hypot(dx, dy) > 28) { In.roll = true; In.rx = dx; In.rz = -dy; } else In.tap = true; } } };
 cvs.addEventListener('pointerup', release); cvs.addEventListener('pointercancel', release); cvs.addEventListener('contextmenu', e => e.preventDefault());
-document.getElementById('snd').addEventListener('click', e => { Snd.toggle(); e.currentTarget.blur(); }); // sound only; the self-play goes on
+{ let at = -1e9; const b = document.getElementById('snd'), press = e => { const t = performance.now(); b.blur(); if (t - at < 700) return; at = t; Snd.toggle(); }; b.addEventListener('touchend', press); b.addEventListener('click', press); } // sound only; the self-play goes on
 // phones count the end of a touch as a real tap, not its start, so listen to all of them, before anything else
 for (const t of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) addEventListener(t, e => { if (e.code === 'KeyM' || e.target && e.target.closest && e.target.closest('#snd')) return; Snd.gesture(); }, { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => document.hidden ? Snd.hide() : Snd.show()); addEventListener('pagehide', () => Snd.hide()); addEventListener('pageshow', () => Snd.show());
+// every way a page can go out of sight. a phone also counts losing the focus, unless it comes straight back
+for (const t of ['pagehide', 'freeze']) { addEventListener(t, Snd.leave); document.addEventListener(t, Snd.leave); }
+document.addEventListener('visibilitychange', () => document.hidden ? Snd.leave() : Snd.back()); addEventListener('pageshow', Snd.back);
+{ let gone = 0; const stay = () => clearTimeout(gone); addEventListener('blur', e => { if (e.target === window && Snd.phone()) { stay(); gone = setTimeout(Snd.leave, 300); } }); for (const t of ['focus', 'touchstart', 'touchend', 'pointerdown']) addEventListener(t, stay, { capture: true, passive: true }); }
 let heard = false;
 
 const onMate = (x, y) => { const o = mate(lead); if (!up(o)) return false; _v.set(o.x, 0.75, o.z).project(camera); return Math.hypot((_v.x + 1) / 2 * innerWidth - x, (1 - _v.y) / 2 * innerHeight - y) < 30; };
@@ -102,7 +105,7 @@ function advance(dt) { // hit-pause freezes the fight, not the sparks
   Game.real += dt; pollPad(); acc += dt; let n = 0; while (acc >= STEP && n < 5) { acc -= STEP; n++; if (Game.stop > 0) { Game.stop -= STEP; continue; } tick(STEP); } if (n === 5) acc = 0;
 }
 function frame(now) {
-  requestAnimationFrame(frame); const raw = prev ? (now - prev) / 1000 : STEP; prev = now; const dt = Math.abs(raw - STEP) < 0.004 ? STEP : Math.min(raw, 0.08); /* steady 60 Hz screens step exactly once */ advance(dt); Snd.watch(raw); if (Snd.on !== heard) { heard = Snd.on; Hud.soundHint(); } frameFx(Math.min(dt, 0.05) * (Game.stop > 0 ? 0.25 : 1));
+  requestAnimationFrame(frame); const raw = prev ? (now - prev) / 1000 : STEP; prev = now; const dt = Math.abs(raw - STEP) < 0.004 ? STEP : Math.min(raw, 0.08); /* steady 60 Hz screens step exactly once */ advance(dt); Snd.watch(raw, Game.mode === 'player'); if (Snd.on !== heard) { heard = Snd.on; Hud.soundHint(); } frameFx(Math.min(dt, 0.05) * (Game.stop > 0 ? 0.25 : 1));
   // slower devices get a smaller picture and a torch shadow every other frame
   ms = lerp(ms, Math.min(raw * 1000, 100), 0.05); if (raw < 0.25 && Game.real > 3) { if (ms > 22) slowT += raw; else slowT = Math.max(0, slowT - raw); if (slowT > 2 && tier < 3) { tier++; slowT = 0; view.scale = [1, 0.85, 0.72, 0.6][tier]; renderer.shadowMap.autoUpdate = tier < 2; resize(); } }
   if (tier >= 2) renderer.shadowMap.needsUpdate = (fcount & 1) === 0; fcount++;

@@ -2,10 +2,10 @@
 // each wizard has one of these. the one in front leads the way, the other keeps close and fights on its own
 const makeBot = n => ({
   n, reset() { this.r = RNG(Game.seed ^ 0x9e3779b9 ^ n * 7717); this.bad = new Map(); this.newLevel(); this.coin = 0; this.dogs = 0; },
-  newLevel() { this.goal = null; this.path = null; this.pt = 0; this.progT = 0; this.nudge = 0; this.target = null; this.back = 0; this.kite = 0; this.remain = 1e9; this.gt = 0; this.bad && this.bad.clear(); this.circ = 0; this.hold = 0; this.wait = 0; this.side = n ? 1 : -1; },
+  newLevel() { this.goal = null; this.path = null; this.pt = 0; this.progT = 0; this.nudge = 0; this.target = null; this.back = 0; this.kite = 0; this.hubPick = null; this.hubWait = 4.5; this.remain = 1e9; this.gt = 0; this.bad && this.bad.clear(); this.circ = 0; this.hold = 0; this.wait = 0; this.side = n ? 1 : -1; },
   progress() { this.progT = 0; },
   isBad(k) { const t = this.bad.get(k); return t && t > Game.t; },
-  name() { const h = party[n]; return h.state === 'dead' || h.state === 'down' ? h.state : this.fighting ? 'fight ' + this.fighting : this.helping ? 'help' : h !== lead ? 'follow' : this.goal ? this.goal.key : 'think'; },
+  name() { const h = party[n]; return h.state === 'dead' || h.state === 'down' ? h.state : this.fighting ? 'fight ' + this.fighting : this.helping ? 'help' : L && L.hub ? (h === lead ? 'hub' : 'follow') : h !== lead ? 'follow' : this.goal ? this.goal.key : 'think'; },
 
   think(dt) {
     const I = { mx: 0, mz: 0, attack: false, dodge: false, potion: false }, h = hero, o = mate(h), front = h === lead; this.pt -= dt; this.gt -= dt; this.back -= dt; this.kite -= dt; this.nudge -= dt; this.fighting = ''; this.helping = false;
@@ -21,7 +21,16 @@ const makeBot = n => ({
     if (o.state === 'down' && Game.phase === 'play') { const risk = foes.filter(m => !(m.frz > 0) && (dist(m, o) < 2.8 && sees(o, m) || dist(m, h) < 2.4 && sees(h, m))).length; if (!risk || o.rev > 0.5) { this.helping = true; if (gap < 1.0 || this.walk(I, o.x, o.z, 1.0) === true) { I.mx = I.mz = 0; this.progress(); } return I; } }
     if (!front && gap > 9.5) { this.follow(I, o, gap); return I; }
     if (foes.length && this.fight(I, dt, foes, o)) return I;
-    this.target = null; if (gap < 4) this.hold = 0; if (front && Game.mode === 'attract' && gap > 7 && up(o) && this.hold < 4) { this.hold += dt; this.progress(); return I; } // wait for the other one, but not for ever
+    this.target = null;
+    if (L.hub) {
+      if (!front) { this.follow(I, o, gap); return I; }
+      if ((this.hubWait -= dt) > 0) { this.progress(); return I; }
+      if (!this.hubPick) this.hubPick = L.portals[Game.runs % 2 === 1 ? 1 : 0];
+      const S = this.hubPick;
+      if (Math.abs(h.x - S.x) < 0.45 && h.z < S.z + 0.45) { I.mx = clamp((S.x - h.x) * 2, -0.4, 0.4); I.mz = -1; return I; }
+      this.walk(I, S.x, S.z + 0.25, 0.05); return I;
+    }
+    if (gap < 4) this.hold = 0; if (front && Game.mode === 'attract' && gap > 7 && up(o) && this.hold < 4) { this.hold += dt; this.progress(); return I; } // wait for the other one, but not for ever
     if (front) this.quest(I, dt); else this.follow(I, o, gap); return I;
   },
   // stay a step behind and to the side; make room when the other one comes this way

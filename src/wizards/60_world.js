@@ -1,5 +1,5 @@
 // ================================================================ game state and rules
-const Game = { seed: 1, depth: 1, gold: 0, slain: 0, t: 0, L: null, mode: 'attract', phase: 'play', phaseT: 0, stop: 0, shake: 0, hurt: 0, msg: '', msgT: 0, title: 2.4, runs: 0, chain: 0, best: 0, fade: 0 };
+const Game = { seed: 1, depth: 1, dungeon: 'endless', maxDepth: 0, hub: false, gold: 0, slain: 0, t: 0, L: null, mode: 'attract', phase: 'play', phaseT: 0, stop: 0, shake: 0, hurt: 0, msg: '', msgT: 0, title: 2.4, runs: 0, chain: 0, best: 0, fade: 0 };
 let rnd = RNG(1), L = null, mons = [], items = [];
 // two wizards. `hero` is whichever one the rules are looking at right now; `lead` is the one in front (or the player's)
 const Share = { potions: 1, key: false, lv: { heart: 0, sword: 0, torch: 0 } };
@@ -102,22 +102,50 @@ function dropItem(kind, x, y0z, y = 0.5, still = false) {
 }
 function coins(n, x, z, y = 0.5) { for (let i = 0; i < n; i++) { if (items.length > 150) { Game.gold++; continue; } const q = dropItem('coin', x, z, y), a = fx() * TAU, v = fx.r(0.8, 2.6); q.vx = Math.cos(a) * v; q.vz = Math.sin(a) * v; q.vy = fx.r(2.6, 4.8); } }
 
-function startRun(seed) {
+function startRun(seed, dungeon = null) {
   Game.seed = seed >>> 0; rnd = RNG(Game.seed ^ 0x5bd1e995); Game.depth = 1; Game.gold = 0; Game.slain = 0; Game.runs++; Share.potions = 2; Share.key = false; Share.lv = { heart: 0, sword: 0, torch: 0 };
   for (const h of party) {
     if (h.rig) h.rig.free(); h.rig = makeRig(h.kind === 'fire' ? fireDef : iceDef, dynMat({ rim: 0.5, glow: h.kind === 'fire' ? [2.2, 0.9, 0.2] : [0.5, 1.25, 2.6] }), false); h.rig.mesh.traverse(o => { if (o.isBone) o.rotation.order = 'YXZ'; }); scene.add(h.rig.mesh);
-    Object.assign(h, { maxHp: BASE.maxHp, hp: BASE.maxHp, state: 'move', t: 0, vx: 0, vz: 0, a: 0.8, inv: 0, combo: -1, buf: 0, rollCd: 0, ph: 0, flash: 0, cape: [0, 0, 0], flare: 0, dim: 1, y: 0, amt: 0, rev: 0, falls: 0 });
+    Object.assign(h, { maxHp: BASE.maxHp, hp: BASE.maxHp, state: 'move', t: 0, vx: 0, vz: 0, a: Math.PI, inv: 0, combo: -1, buf: 0, rollCd: 0, ph: 0, flash: 0, cape: [0, 0, 0], flare: 0, dim: 1, y: 0, amt: 0, rev: 0, falls: 0 });
   }
-  lead = hero = party[0]; bots.forEach(b => b.reset()); enterDepth(1);
+  lead = hero = party[0]; bots.forEach(b => b.reset());
+  if (dungeon) { Game.dungeon = dungeon; Game.maxDepth = dungeon === 'b3f' ? 3 : 0; enterDepth(1); } else enterHub();
+}
+function enterHub() {
+  Game.hub = true; Game.depth = 0; Game.dungeon = 'hub'; Game.maxDepth = 0;
+  L = Game.L = makeHub(Game.seed); buildWorld(L); setupLevel(); bolts = []; ebolts = [];
+  lead = hero = party[0]; Share.key = false;
+  party.forEach((h, i) => Object.assign(h, { x: 26.6 + i * 1.8, z: 28.4, vx: 0, vz: 0, a: Math.PI, state: 'move', t: 0, combo: -1, ghost: false, y: 0, rev: 0 }));
+  view.focus.set(27.5, 0.5, 26.4); Game.phase = 'play'; Game.phaseT = 0; Game.fade = 0; L.t = 0; U.uHero.value.set(hero.x, 0, hero.z);
+  for (let i = 0; i < 90; i++) dust(true); bots.forEach(b => b.newLevel());
 }
 function enterDepth(d) {
-  Game.depth = d; Game.best = Math.max(Game.best, d); L = Game.L = makeLevel(d, Game.seed * 31 + d * 1013); buildWorld(L); setupLevel(); bolts = []; ebolts = [];
+  Game.hub = false; Game.depth = d; Game.best = Math.max(Game.best, d); L = Game.L = makeLevel(d, Game.seed * 31 + d * 1013); buildWorld(L); setupLevel(); bolts = []; ebolts = [];
   const S = L.start; let at = [Math.round(S.cx), Math.round(S.cz)], bd = 99; for (let z = S.z0 + 1; z < S.z1; z++) for (let x = S.x0 + 1; x < S.x1; x++) { const i = L.id(x, z); if (blockedCell(i) || blockedCell(i + 1) || L.trap[i] || L.trap[i + 1]) continue; const q = Math.hypot(x - S.cx, z - S.cz); if (q < bd) { bd = q; at = [x, z]; } }
   if (Game.mode === 'attract' && d > 1) lead = party[d % 2 ? 0 : 1]; hero = lead; Share.key = false; // they take turns going first
   for (const h of party) { if (h.state === 'down') h.hp = 3; Object.assign(h, { x: at[0] + (h === lead ? 0 : 1), z: at[1], vx: 0, vz: 0, state: 'move', t: 0, combo: -1, ghost: false, y: 0, rev: 0 }); collide(h); for (const m of mons) if (dist(m, h) < 2.6) { m.x += (m.x - h.x) || 1; settle(m); } }
-  view.focus.set(hero.x, 0.5, hero.z); Game.phase = 'play'; Game.fade = 0; L.t = 0; U.uHero.value.set(hero.x, 0, hero.z);
+  view.focus.set(hero.x, 0.5, hero.z); Game.phase = 'play'; Game.phaseT = 0; Game.fade = 0; L.t = 0; U.uHero.value.set(hero.x, 0, hero.z);
+  if (Game.dungeon === 'b3f') say('B' + d + 'F / 3'); else if (d === 1) say('ENDLESS B1F');
   for (let i = 0; i < 90; i++) dust(true); bots.forEach(b => b.newLevel());
 }
+function clearDungeon() {
+  Game.phase = 'clear'; Game.phaseT = 0; Game.fade = 0; snd('upgrade', 1); snd('key', 0.9);
+  for (const q of party) { if (q.state === 'stairs') { q.state = 'move'; q.ghost = false; q.y = 0; } q.vx = q.vz = 0; burst(PK.ember, 24, q.x, 1.0, q.z, 2.2, 2.8, 1.1, 0.08, [2.8, 1.9, 0.4]); }
+}
+function chooseDungeon(id) {
+  if (Game.phase === 'clear' && id === 'endless') {
+    Game.dungeon = 'endless'; Game.maxDepth = 0;
+    for (const q of party) { if (q.state === 'down') q.state = 'move'; q.hp = Math.min(q.maxHp, Math.max(4, q.hp + 2)); }
+    enterDepth(Game.depth + 1); say('ENDLESS B' + Game.depth + 'F'); return;
+  }
+  if (L && L.hub && Game.phase === 'play') {
+    Game.dungeon = id; Game.maxDepth = id === 'b3f' ? 3 : 0;
+    L.stairs = L.portals.find(p => p.id === id) || L.portals[0];
+    Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); return;
+  }
+  startRun((Game.seed * 16807 + 11) >>> 0, id);
+}
+function returnToHub() { startRun((Game.seed * 16807 + 11) >>> 0); }
 
 // ---------------------------------------------------------------- the hero: same rules for the player and for the self-play
 // casting: two quick bolts, then a big one. fire bursts, ice pierces and slows; the big ones burn an area or freeze it

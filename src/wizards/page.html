@@ -12,12 +12,55 @@ canvas{position:fixed;left:0;top:0;display:block;image-rendering:pixelated}
 #snd{position:fixed;right:0;bottom:0;margin:0;padding:12px;min-width:44px;min-height:44px;border:0;background:none;color:inherit;cursor:pointer;opacity:.8;line-height:0}
 #snd canvas{position:static;pointer-events:none;margin-left:auto}
 #snd:focus-visible{outline:2px solid #e8a24a;outline-offset:-4px}
+#ui{position:fixed;inset:0;pointer-events:none;font:600 14px/1.35 system-ui,-apple-system,sans-serif;color:#f2e6cc}
+#ui [hidden]{display:none!important}
+.u-btn{pointer-events:auto;border:2px solid #7d5d2f;background:rgba(12,9,7,.88);color:#f3e6ca;border-radius:8px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,150,.18);transition:transform .08s,border-color .15s,background .15s;touch-action:manipulation}
+.u-btn:active{transform:scale(.96)}
+#hubBar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,18px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(92vw,420px)}
+.hub-hint{font-size:12px;color:#d6c7a8;text-shadow:0 1px 4px #000;letter-spacing:.04em}
+.hub-row{display:flex;gap:10px;width:100%}
+.hub-pick{flex:1;padding:10px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px}
+.hub-pick strong{font-size:15px;letter-spacing:.03em}
+.hub-pick span{font-size:11px;opacity:.82;font-weight:500}
+#btnB3f{border-color:#c89238;background:linear-gradient(180deg,rgba(46,30,12,.92),rgba(18,12,7,.92))}
+#btnB3f strong{color:#f7c95c}
+#btnInf{border-color:#8b5ad6;background:linear-gradient(180deg,rgba(32,18,52,.92),rgba(14,10,22,.92))}
+#btnInf strong{color:#cda2ff}
+#btnHub{position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom,12px));padding:8px 13px;min-height:40px;font-size:12px;opacity:.88;letter-spacing:.04em}
+#clearCard{pointer-events:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,340px);padding:20px 18px 18px;border:2px solid #d4a243;border-radius:10px;background:rgba(12,9,7,.93);box-shadow:0 12px 36px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,224,140,.25);text-align:center;display:flex;flex-direction:column;gap:12px}
+.cl-kicker{font-size:11px;letter-spacing:.18em;color:#d4a243;font-weight:700}
+.cl-title{font-size:22px;font-weight:800;color:#ffe296;text-shadow:0 2px 10px rgba(240,170,60,.45)}
+.cl-stats{font-size:13px;color:#dfd2b7;background:rgba(255,255,255,.04);border:1px solid rgba(180,140,70,.25);border-radius:6px;padding:8px 10px}
+.cl-btns{display:flex;flex-direction:column;gap:9px;margin-top:2px}
+#btnCont{padding:12px 14px;border-color:#9e6ce8;background:linear-gradient(180deg,rgba(46,24,74,.95),rgba(20,12,32,.95))}
+#btnCont strong{display:block;font-size:14px;color:#d9b5ff}
+#btnCont span{display:block;font-size:11px;color:#cbbde0;font-weight:500;margin-top:2px}
+#btnBack{padding:10px 14px;font-size:13px;color:#e6d6b8}
 #fail{position:fixed;inset:0;display:none;place-items:center;color:#c9b89a;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="Torchlight Depths: Two Wizards, a self-playing dungeon game"></canvas>
 <canvas id="hud" aria-hidden="true"></canvas>
+<div id="ui">
+  <div id="hubBar" hidden>
+    <div class="hub-hint">階段へ歩くかボタンで行き先を選択</div>
+    <div class="hub-row">
+      <button id="btnB3f" class="u-btn hub-pick" type="button"><strong>地下3階</strong><span>B3F ボス討伐クリア</span></button>
+      <button id="btnInf" class="u-btn hub-pick" type="button"><strong>無限ダンジョン</strong><span>∞ 果てなき深淵</span></button>
+    </div>
+  </div>
+  <button id="btnHub" class="u-btn" type="button" hidden>入口へ</button>
+  <div id="clearCard" hidden>
+    <div class="cl-kicker">DUNGEON CONQUERED</div>
+    <div class="cl-title">地下3階 クリア！</div>
+    <div id="clearStats" class="cl-stats"></div>
+    <div class="cl-btns">
+      <button id="btnCont" class="u-btn" type="button"><strong>無限ダンジョンへ挑む</strong><span>強化・HPを引き継いで B4F から続行</span></button>
+      <button id="btnBack" class="u-btn" type="button">入口へ戻る</button>
+    </div>
+  </div>
+</div>
 <button id="snd" aria-label="Sound"><canvas id="sndc"></canvas></button>
 <div id="fail">This game needs WebGL 2, which this browser does not offer.</div>
 <script>

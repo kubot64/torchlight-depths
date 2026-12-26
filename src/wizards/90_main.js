@@ -5,7 +5,10 @@ function takeOver() { const was = Game.mode === 'attract'; Game.mode = 'player';
 function swap() { if (Game.mode === 'player' && up(mate(lead))) { switchLead(); snd('coin', 0.5); rings.push({ x: lead.x, z: lead.z, r: 0.8, t: 0, ice: lead.kind === 'ice' }); } }
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (MOVE[c] || c === 'Space' || c === 'Tab') e.preventDefault(); if (c === 'KeyM' && !e.repeat) { Snd.toggle(); return; } if (e.repeat) return;
-  const first = takeOver(); In.keys.add(c); In.t0.set(c, Game.real); if (first) { In.eat.add(c); return; } // the key that takes over does nothing else
+  const first = takeOver(); In.keys.add(c); In.t0.set(c, Game.real);
+  if (Game.phase === 'clear') { if (c === 'Digit1' || c === 'Enter' || c === 'Space') chooseDungeon('endless'); else if (c === 'Digit2' || c === 'Escape') returnToHub(); return; }
+  if (first) { In.eat.add(c); return; } // the key that takes over does nothing else
+  if (L && L.hub && Game.phase === 'play') { if (c === 'Digit1') { chooseDungeon('b3f'); return; } if (c === 'Digit2') { chooseDungeon('endless'); return; } }
   if (c === 'Space') In.tap = true; if (c === 'Tab' || c === 'KeyC') swap(); if (c === 'ShiftLeft' || c === 'ShiftRight') In.roll = true; if (c === 'KeyQ' || c === 'KeyE') In.drink = true;
 }, { passive: false });
 addEventListener('keyup', e => { In.keys.delete(e.code); In.eat.delete(e.code); if (Game.mode === 'player') In.last = Game.real; });
@@ -21,6 +24,24 @@ cvs.addEventListener('pointermove', e => { const T = In.touch; if (T.id === e.po
 const release = e => { const T = In.touch; if (T.id === e.pointerId) { T.id = null; T.on = false; In.last = Game.real; } const p = TP.get(e.pointerId); if (p) { TP.delete(e.pointerId); In.last = Game.real; if (!p.first && e.type === 'pointerup') { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (Math.hypot(dx, dy) > 28) { In.roll = true; In.rx = dx; In.rz = -dy; } else In.tap = true; } } };
 cvs.addEventListener('pointerup', release); cvs.addEventListener('pointercancel', release); cvs.addEventListener('contextmenu', e => e.preventDefault());
 document.getElementById('snd').addEventListener('click', e => { Snd.toggle(); e.currentTarget.blur(); }); // sound only; the self-play goes on
+const uiEls = { hubBar: document.getElementById('hubBar'), btnHub: document.getElementById('btnHub'), clearCard: document.getElementById('clearCard'), clearStats: document.getElementById('clearStats') };
+const bindUi = (id, fn) => { const el = document.getElementById(id); if (!el) return; el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', e => { e.stopPropagation(); e.currentTarget.blur(); Snd.gesture(); takeOver(); fn(); syncUi(); }); };
+bindUi('btnB3f', () => chooseDungeon('b3f'));
+bindUi('btnInf', () => chooseDungeon('endless'));
+bindUi('btnHub', () => returnToHub());
+bindUi('btnCont', () => chooseDungeon('endless'));
+bindUi('btnBack', () => returnToHub());
+let uiLast = '';
+function syncUi() {
+  const showHub = !!(L && L.hub && Game.phase === 'play'), showBack = !!(L && !L.hub && Game.phase === 'play'), showClear = Game.phase === 'clear';
+  const lv = Share.lv.heart + Share.lv.sword + Share.lv.torch;
+  const k = [showHub, showBack, showClear, showClear ? Game.slain : 0, showClear ? Game.gold : 0, showClear ? lv : 0].join();
+  if (k === uiLast) return; uiLast = k;
+  if (uiEls.hubBar) uiEls.hubBar.hidden = !showHub;
+  if (uiEls.btnHub) uiEls.btnHub.hidden = !showBack;
+  if (uiEls.clearCard) uiEls.clearCard.hidden = !showClear;
+  if (showClear && uiEls.clearStats) uiEls.clearStats.textContent = `撃破 ${Game.slain}体 ・ ゴールド ${Game.gold} ・ 強化 +${lv}`;
+}
 // phones count the end of a touch as a real tap, not its start, so listen to all of them, before anything else
 for (const t of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) addEventListener(t, e => { if (e.code === 'KeyM' || e.target && e.target.closest && e.target.closest('#snd')) return; Snd.gesture(); }, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => document.hidden ? Snd.hide() : Snd.show()); addEventListener('pagehide', () => Snd.hide()); addEventListener('pageshow', () => Snd.show());
@@ -46,14 +67,24 @@ function pollPad() { let p = null; try { p = navigator.getGamepads && [...naviga
 // ================================================================ the loop
 function tick(dt) { // one fixed step of the game
   Game.t += dt; Game.phaseT += dt; Game.msgT -= dt; Game.title -= dt;
-  if (Game.mode === 'player' && Game.real - In.last > 5) { Game.mode = 'attract'; Bot.newLevel(); }
+  if (Game.mode === 'player' && Game.phase !== 'clear' && Game.real - In.last > 5) { Game.mode = 'attract'; Bot.newLevel(); }
   hero = lead;
   if (Game.phase === 'down') { // both walk down, one behind the other
-    const S = L.stairs; Game.fade = smooth(0.6, 1.3, Game.phaseT);
+    const S = L.stairs, dur = L.hub ? 1.55 : 1.4; Game.fade = smooth(dur - 0.78, dur - 0.08, Game.phaseT);
     for (const h of [lead, mate(lead)]) as(h, () => { if (!up(h)) return stepHero(dt, NONE);
       if (h.state === 'stairs' || Math.abs(h.x - S.x) < 0.7 && h.z < S.z + 0.15 && h.z > S.z - 0.7) { h.state = 'stairs'; h.ghost = true; h.vx = (S.x + (h === lead ? -0.2 : 0.25) - h.x) * 5; h.vz = -2.1; h.x += h.vx * dt; h.z += h.vz * dt; h.a += angDiff(h.a, Math.PI) * Math.min(1, dt * 12); h.y = Math.min(0, -(S.z - 0.5 - h.z) * 0.7); h.spd = 2.1; h.ph += 2.1 * dt * 3.05; h.flash = 0; }
       else { const I = { mx: 0, mz: 0, attack: false, dodge: false, potion: false }; bots[h.id].walk(I, S.x, S.z, 0.05); if (Math.abs(h.x - S.x) < 0.6 && h.z < S.z + 0.7) I.mz = -1; stepHero(dt, I); } });
-    if (Game.phaseT > 1.4) return enterDepth(Game.depth + 1);
+    if (Game.phaseT > dur) {
+      if (L.hub) return enterDepth(1);
+      if (Game.maxDepth > 0 && Game.depth >= Game.maxDepth) return clearDungeon();
+      return enterDepth(Game.depth + 1);
+    }
+  } else if (Game.phase === 'clear') {
+    for (const h of party) as(h, () => stepHero(dt, NONE));
+    Game.fade = Game.mode === 'attract' && Game.phaseT > 5.3 ? smooth(5.3, 5.9, Game.phaseT) : Math.max(0, Game.fade - dt * 3);
+    if (fx() < dt * 16) part(PK.ember, lead.x + fx.r(-2.2, 2.2), 0.3, lead.z + fx.r(-2.2, 2.2), fx.r(-0.3, 0.3), fx.r(1.2, 2.4), fx.r(-0.3, 0.3), fx.r(0.8, 1.5), 0.075, 2.9, 1.9, 0.35);
+    if (Game.mode === 'attract' && Game.phaseT > 6) startRun(Game.seed * 16807 + 11);
+    return;
   } else {
     for (const h of party) as(h, () => { const I = h === lead && Game.mode === 'player' ? playerIntent() : bots[h.id].think(dt); if (h === lead) Game.intent = I; h.I = I; });
     for (const h of party) as(h, () => stepHero(dt, h.I)); Game.fade = Math.max(0, Game.fade - dt * 3);
@@ -71,7 +102,8 @@ function frameFx(dt) { // everything that only needs to look right
   poseWizard(F, dt); poseWizard(C0, dt); for (const m of mons) if (dist(m, h) < 24) { m.rig.mesh.visible = true; poseMon(m, dt); } else m.rig.mesh.visible = false;
   // camera follows smoothly and looks a little ahead
   camV.x = damp(camV.x, h.vx * 0.22, 2.5, dt); camV.z = damp(camV.z, h.vz * 0.22, 2.5, dt); const bz = mons.find(m => m.boss && m.awake), k2 = Math.max(0, 0.34 - Math.max(0, dist(o, h) - 5) * 0.06), px = (o.x - h.x) * k2 + (bz ? (bz.x - h.x) * 0.2 : 0), pz = (o.z - h.z) * k2 + (bz ? (bz.z - h.z) * 0.2 : 0); // both stay in the picture
-  view.focus.x = damp(view.focus.x, h.x + camV.x + px, 5, dt); view.focus.z = damp(view.focus.z, h.z + camV.z + pz, 5, dt); view.focus.y = 0.5; U.uHero.value.set(h.x, h.y, h.z); U.uHero2.value.set(o.x, o.y, o.z);
+  const fxT = L.hub ? lerp(h.x + camV.x + px, 28.4, 0.55) : h.x + camV.x + px, fzT = L.hub ? lerp(h.z + camV.z + pz, 26.0, 0.55) : h.z + camV.z + pz;
+  view.focus.x = damp(view.focus.x, fxT, 5, dt); view.focus.z = damp(view.focus.z, fzT, 5, dt); view.focus.y = 0.5; U.uHero.value.set(h.x, h.y, h.z); U.uHero2.value.set(o.x, o.y, o.z);
   // the torch: flame, light, sway and flicker
   const lv = Share.lv.torch, tip = F.tip, ti = C0.tip; for (const q of party) q.dim = damp(q.dim, up(q) ? 1 : 0.3, 2, dt); const fl = 1 + 0.07 * Math.sin(T * 13.1) + 0.05 * Math.sin(T * 23.7 + 1) + 0.04 * Math.sin(T * 7.3 + 2), sz = (0.72 + lv * 0.04 + F.flare * 0.4) * F.dim * (0.94 + 0.06 * fl);
   torchLight.position.set(tip.x + Math.sin(T * 9) * 0.03 - camF.x * 0.25, Math.max(0.5, tip.y + 0.4), tip.z + Math.cos(T * 8) * 0.03 - camF.z * 0.25); torchLight.intensity = (6.6 + lv * 0.85 + F.flare * 3.5) * fl * F.dim; torchLight.distance = 10.5 + lv * 0.85;
@@ -86,12 +118,13 @@ function frameFx(dt) { // everything that only needs to look right
   for (const m of mons) if (m.frz > 0) for (let i = 0; i < 5 && sn < 70; i++) { const a = i * 1.257 + m.x * 7, q = m.r * 0.95, k = Math.min(1, m.frz * 4); shards.setMatrixAt(sn++, _m.compose(_p.set(m.x + Math.sin(a) * q, 0.12, m.z + Math.cos(a) * q), _q.setFromEuler(_e.set(-R90 + 0.35, a, 0, 'YXZ')), _s.setScalar((0.9 + (i % 3) * 0.35) * k * (0.7 + m.r)))); } shards.count = sn; shards.instanceMatrix.needsUpdate = true;
   const vis = []; for (const f of L.flames) { const d = Math.hypot(f.x - view.focus.x, f.z - view.focus.z); if (d > 21) continue; vis.push([d, f]); if (n < NFL) { flA.setXYZW(n, f.x, f.y, f.z, f.s); flB.setXYZW(n++, 0, 0, f.col, (f.x * 0.37 + f.z * 0.71) % 1); } }
   for (const p of L.shrine.peds) if (p.what === 'torch' && n < NFL) { flA.setXYZW(n, p.x, p.m.position.y + 0.17, p.z, 0.55); flB.setXYZW(n++, 0, 0, 1, 0.4); } flameGeo.instanceCount = n; flA.needsUpdate = flB.needsUpdate = true;
-  vis.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NF; i++) { const f = i > 1 ? vis[i - 2] && vis[i - 2][1] : null, V = U.uFl.value[i], C = U.uFlC.value[i]; if (!i) { V.set(tip.x, tip.y + 0.25, tip.z, F.dim * fl); C.set(1.5, 0.66, 0.17); } else if (i === 1) { V.set(ti.x, ti.y, ti.z, C0.dim * 0.8); C.set(0.2, 0.6, 1.5); } else if (f) { V.set(f.x, f.y + 0.3 * f.s, f.z, 0.9 + 0.1 * Math.sin(T * 12 + i)); C.set(1.5, 0.68, 0.18); } else V.set(0, -60, 0, 0); }
-  emberT += dt * (vis.length * 2.6 + 9); while (emberT > 1) { emberT--; if (fx() < 9 / (vis.length * 2.6 + 9)) part(PK.ember, tip.x + fx.r(-0.06, 0.06), tip.y + 0.3, tip.z + fx.r(-0.06, 0.06), fx.r(-0.3, 0.3) - F.vx * 0.05, fx.r(0.8, 1.7), fx.r(-0.3, 0.3), fx.r(0.5, 1.2), 0.055, 2.8, 1.15, 0.22); else if (vis.length) { const f = vis[Math.floor(fx() * vis.length)][1]; part(PK.ember, f.x + fx.r(-0.1, 0.1) * f.s, f.y + 0.35 * f.s, f.z + fx.r(-0.1, 0.1) * f.s, fx.r(-0.25, 0.25), fx.r(0.6, 1.5), fx.r(-0.25, 0.25), fx.r(0.7, 1.7), 0.055, 2.6, 1.0, 0.18); } }
+  vis.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NF; i++) { const f = i > 1 ? vis[i - 2] && vis[i - 2][1] : null, V = U.uFl.value[i], C = U.uFlC.value[i]; if (!i) { V.set(tip.x, tip.y + 0.25, tip.z, F.dim * fl); C.set(1.5, 0.66, 0.17); } else if (i === 1) { V.set(ti.x, ti.y, ti.z, C0.dim * 0.8); C.set(0.2, 0.6, 1.5); } else if (f) { V.set(f.x, f.y + 0.3 * f.s, f.z, 0.9 + 0.1 * Math.sin(T * 12 + i)); C.set(f.col === 3 ? 0.95 : 1.5, f.col === 3 ? 0.38 : 0.68, f.col === 3 ? 1.5 : 0.18); } else V.set(0, -60, 0, 0); }
+  emberT += dt * (vis.length * 2.6 + 9); while (emberT > 1) { emberT--; if (fx() < 9 / (vis.length * 2.6 + 9)) part(PK.ember, tip.x + fx.r(-0.06, 0.06), tip.y + 0.3, tip.z + fx.r(-0.06, 0.06), fx.r(-0.3, 0.3) - F.vx * 0.05, fx.r(0.8, 1.7), fx.r(-0.3, 0.3), fx.r(0.5, 1.2), 0.055, 2.8, 1.15, 0.22); else if (vis.length) { const f = vis[Math.floor(fx() * vis.length)][1]; const ec = f.col === 3 ? [1.7, 0.65, 2.8] : [2.6, 1.0, 0.18]; part(PK.ember, f.x + fx.r(-0.1, 0.1) * f.s, f.y + 0.35 * f.s, f.z + fx.r(-0.1, 0.1) * f.s, fx.r(-0.25, 0.25), fx.r(0.6, 1.5), fx.r(-0.25, 0.25), fx.r(0.7, 1.7), 0.055, ...ec); } }
   if (up(C0) && fx() < dt * 9) part(PK.dust, ti.x + fx.r(-0.15, 0.15), ti.y + fx.r(-0.1, 0.1), ti.z + fx.r(-0.15, 0.15), fx.r(-0.1, 0.1), -0.35, fx.r(-0.1, 0.1), 1.1, 0.05, 0.6, 1.3, 2.4); dustT += dt * 22; while (dustT > 1) { dustT--; dust(); } stepParticles(dt); partU.uTexel.value = view.lh / view.h;
   for (const A of arcs) if (A.m.visible) { A.t += dt; const p = A.t / A.d; if (p >= 1) A.m.visible = false; else A.m.material.uniforms.p.value = p; }
   markN = 0; for (const s of stains) { s.t += dt; mark(1, s.x, s.z, s.s * Math.min(1, 0.5 + s.t * 4), s.k, clamp((24 - s.t) / 3, 0, 1) * 0.62, s.k); } for (let i = stains.length - 1; i >= 0; i--) if (stains[i].t > 24) stains.splice(i, 1);
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = r.t / 0.4; if (k >= 1) { rings.splice(i, 1); continue; } mark(4, r.x, r.z, r.r * (0.35 + 0.65 * Math.sqrt(k)), 0, (1 - k) * 0.9, r.col ?? (r.ice ? 1 : 0)); }
+  if (L.hub && L.portals) L.portals.forEach((P, i) => mark(4, P.x, P.z + 0.15, 0.78 + Math.sin(T * 3 + i * 2) * 0.06, 0, 0.58, P.id === 'b3f' ? 0 : 2));
   for (const q of party) { mark(0, q.x, q.z, 0.52, 0, 0.62); if (q.state === 'down') mark(4, q.x, q.z, 0.75, 0, 0.35 + 0.6 * q.rev, q.id); } if (Game.mode === 'player' && up(h)) mark(4, h.x, h.z, 0.52, 0, 0.5, h.id); for (const m of mons) { if (dist(m, h) > 22) continue; mark(0, m.x, m.z, m.r * 1.55 * (1 - Math.min(0.4, m.air * 0.25)), 0, 0.6 * (1 - Math.min(0.5, m.air * 0.2))); const Z = m.zone; if (Z) { if (Z.type === 'c') mark(2, Z.x, Z.z, Z.r, 0, clamp(Z.k, 0, 1)); else mark(3, Z.x, Z.z, Z.len, Z.a, clamp(Z.k, 0, 1), 0, Z.w); } }
   for (const b of L.breaks) if (b.alive && markN < NM - 4 && dist(b, h) < 16) mark(0, b.x, b.z, 0.6, 0, 0.5); markGeo.instanceCount = markN; mkA.needsUpdate = mkB.needsUpdate = true;
   postMat.uniforms.uHurt.value = Game.hurt; postMat.uniforms.uFade.value = 1 - Game.fade;
@@ -108,17 +141,17 @@ function frame(now) {
   // slower devices get a smaller picture and a torch shadow every other frame
   ms = lerp(ms, Math.min(raw * 1000, 100), 0.05); if (raw < 0.25 && Game.real > 3) { if (ms > 22) slowT += raw; else slowT = Math.max(0, slowT - raw); if (slowT > 2 && tier < 3) { tier++; slowT = 0; view.scale = [1, 0.85, 0.72, 0.6][tier]; renderer.shadowMap.autoUpdate = tier < 2; resize(); } }
   if (tier >= 2) renderer.shadowMap.needsUpdate = (fcount & 1) === 0; fcount++;
-  render(); const T = In.touch; T.key = T.on ? [T.x | 0, T.y | 0].join() : ''; Hud.draw(T.on ? T : null);
+  render(); const T = In.touch; T.key = T.on ? [T.x | 0, T.y | 0].join() : ''; Hud.draw(T.on ? T : null); syncUi();
 }
 let fcount = 0;
 
 // ---- for tests: read the state, drive the game
 window.__game = {
-  state() { const h = lead; return { party: party.map(q => ({ kind: q.kind, x: +q.x.toFixed(3), z: +q.z.toFixed(3), hp: q.hp, maxHp: q.maxHp, state: q.state, goal: bots[q.id].name(), lead: q === lead, falls: q.falls })), melts: Game.melts || 0, mode: Game.mode, phase: Game.phase, depth: Game.depth, gold: Game.gold, slain: Game.slain, goal: Bot.name(), hero: { x: +h.x.toFixed(3), z: +h.z.toFixed(3), hp: h.hp, maxHp: h.maxHp, state: h.state, combo: h.combo, potions: h.potions, key: h.key, facing: +h.a.toFixed(2), upgrades: { ...h.lv } }, monsters: mons.filter(m => !m.dead).map(m => ({ kind: m.kind, x: +m.x.toFixed(2), z: +m.z.toFixed(2), hp: +m.hp.toFixed(1), state: m.state, awake: m.awake })), theme: L.th.name, rooms: L.rooms.length, visited: L.visited.size, runs: Game.runs, bought: Game.bought || 0, watchdog: bots[0].dogs + bots[1].dogs, time: +Game.t.toFixed(2), seed: Game.seed, tier, frameMs: +ms.toFixed(1), sound: Snd.on }; },
+  state() { const h = lead; return { party: party.map(q => ({ kind: q.kind, x: +q.x.toFixed(3), z: +q.z.toFixed(3), hp: q.hp, maxHp: q.maxHp, state: q.state, goal: bots[q.id].name(), lead: q === lead, falls: q.falls })), melts: Game.melts || 0, mode: Game.mode, phase: Game.phase, hub: !!Game.hub, dungeon: Game.dungeon, maxDepth: Game.maxDepth, depth: Game.depth, gold: Game.gold, slain: Game.slain, goal: Bot.name(), hero: { x: +h.x.toFixed(3), z: +h.z.toFixed(3), hp: h.hp, maxHp: h.maxHp, state: h.state, combo: h.combo, potions: h.potions, key: h.key, facing: +h.a.toFixed(2), upgrades: { ...h.lv } }, monsters: mons.filter(m => !m.dead).map(m => ({ kind: m.kind, x: +m.x.toFixed(2), z: +m.z.toFixed(2), hp: +m.hp.toFixed(1), state: m.state, awake: m.awake })), theme: L.th.name, rooms: L.rooms.length, visited: L.visited.size, runs: Game.runs, bought: Game.bought || 0, watchdog: bots[0].dogs + bots[1].dogs, time: +Game.t.toFixed(2), seed: Game.seed, tier, frameMs: +ms.toFixed(1), sound: Snd.on }; },
   act(name, a = {}) {
     switch (name) {
       case 'step': { const n = Math.round((a.seconds || 1) * 60); for (let i = 0; i < n; i++) { Game.real += STEP; if (Game.stop > 0) Game.stop -= STEP; else tick(STEP); if (a.fx !== false && i % 2 === 0) frameFx(STEP * 2); } break; }
-      case 'newRun': startRun(a.seed ?? 1); break; case 'depth': enterDepth(a.depth || Game.depth + 1); break; case 'gold': Game.gold += a.amount ?? 100; break; case 'hp': party.forEach(q => { q.hp = a.hp ?? q.maxHp; }); break; case 'god': Game.god = a.on !== false; break;
+      case 'newRun': startRun(a.seed ?? 1, a.dungeon ?? null); break; case 'hub': returnToHub(); break; case 'dungeon': chooseDungeon(a.id || 'endless'); break; case 'depth': enterDepth(a.depth || Game.depth + 1); break; case 'gold': Game.gold += a.amount ?? 100; break; case 'hp': party.forEach(q => { q.hp = a.hp ?? q.maxHp; }); break; case 'god': Game.god = a.on !== false; break;
       case 'key': hero.key = true; break; case 'hurt': { const q = a.who === undefined ? lead : party[a.who]; q.inv = 0; as(q, () => hurtHero(a.amount ?? 1, q.x + 1, q.z)); break; } case 'swap': swap(); break; case 'spawn': { const m = spawn(a.kind || 'skel', hero.x + (a.dx ?? 2), hero.z + (a.dz ?? 0), 0); m.awake = true; break; } case 'clear': mons.forEach(m => m.rig.free()); mons = []; ebolts = []; break;
       case 'teleport': lead.x = a.x; lead.z = a.z; collide(lead); { const o = mate(lead); o.x = a.x + 0.8; o.z = a.z; settle(o); } break; case 'takeover': takeOver(); break; case 'release': Game.mode = 'attract'; In.ext = null; Bot.newLevel(); break; case 'input': takeOver(); In.ext = { sx: a.x || 0, sy: a.y || 0, attack: !!a.attack, dodge: !!a.dodge, potion: !!a.potion, once: true, until: Game.real + (a.seconds || 0.2) }; break;
       default: return { error: 'unknown action ' + name };
@@ -129,4 +162,5 @@ Object.defineProperty(window.__game, '_', { value: { get L() { return L; }, get 
 
 const qs = new URLSearchParams(location.search); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
 document.addEventListener('visibilitychange', () => { prev = 0; });
-startRun(+(qs.get('seed') || (Date.now() ^ Math.random() * 1e9) >>> 0)); if (qs.get('depth')) enterDepth(+qs.get('depth')); requestAnimationFrame(frame);
+const qd = qs.get('dungeon');
+startRun(+(qs.get('seed') || (Date.now() ^ Math.random() * 1e9) >>> 0), qd === 'b3f' || qd === 'endless' ? qd : null); if (qs.get('depth')) enterDepth(+qs.get('depth')); syncUi(); requestAnimationFrame(frame);

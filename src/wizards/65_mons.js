@@ -175,10 +175,18 @@ function stepWorld(dt) {
   items = items.filter(i => !i.gone); coinMesh.count = n; coinMesh.instanceMatrix.needsUpdate = true;
   // shrine: stand before a pedestal and the gold turns into strength
   for (const p of L.shrine.peds) { h = nearWiz({ x: p.bx, z: p.bz }); p.cd -= dt; p.m.rotation.y += dt * (p.cost && Game.gold >= p.cost ? 1.8 : 0.5); p.m.position.y = 1.12 + Math.sin(L.t * 2 + p.x) * 0.05; p.cost = upCost(h.lv[p.what]); if (h.state === 'move' && p.cd <= 0 && Math.hypot(h.x - p.bx, h.z - p.bz) < 0.55) { p.stay = (p.stay || 0) + dt; if (p.stay > 0.3 && Game.gold >= p.cost) as(h, () => buy(p)); } else p.stay = 0; if (Game.gold >= p.cost && fx() < dt * 5) part(PK.ember, p.x + fx.r(-0.3, 0.3), 0.85, p.z + fx.r(-0.3, 0.3), 0, 0.8, 0, 1, 0.06, 0.3, 0.9, 2.4); }
-  // stairs
-  h = lead; const S = L.stairs; if (up(h) && h.state !== 'stairs' && Game.phase === 'play' && Math.abs(h.x - S.x) < 0.85 && h.z < S.z + 0.12 && h.z > S.z - 0.6 && h.state === 'move' && Game.intent.mz < -0.6 && (S.hold = (S.hold || 0) + dt) > 0.22) { h.state = 'stairs'; h.t = 0; h.ghost = true; Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); } if (Game.intent.mz > -0.6) S.hold = 0;
+  // stairs (in the entrance hub, either staircase picks the destination dungeon)
+  h = lead; const sList = L.portals || [L.stairs];
+  for (const S of sList) {
+    if (up(h) && h.state !== 'stairs' && Game.phase === 'play' && Math.abs(h.x - S.x) < (L.hub ? 1.0 : 0.85) && h.z < S.z + (L.hub ? 0.35 : 0.12) && h.z > S.z - 0.6 && h.state === 'move' && Game.intent.mz < -0.5) {
+      if ((S.hold = (S.hold || 0) + dt) > (L.hub ? 0.14 : 0.22)) {
+        L.stairs = S; if (S.id) { Game.dungeon = S.id; Game.maxDepth = S.id === 'b3f' ? 3 : 0; }
+        h.state = 'stairs'; h.t = 0; h.ghost = true; Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); break;
+      }
+    } else S.hold = 0;
+  }
   // never a long quiet spell: something crawls out when nothing has been near for a while
-  if (up(h) && Game.phase === 'play') { L.quiet = L.near ? 0 : L.quiet + dt; const inExit = L.room[cellOf(h.x, h.z)] === L.exit.i; if (L.quiet > (inExit ? 2.5 : 0.7) && L.ambush < 18) { L.quiet = 0; L.ambush++; const pool = L.th.name === 'crypt' ? ['bat', 'mage', 'skel', 'rat'] : L.th.name === 'forge' ? ['golem', 'mage', 'slime', 'bat', 'skel'] : L.th.name === 'cells' ? ['slime', 'bat', 'rat', 'mage', 'golem'] : ['rat', 'bat', 'skel', 'mage', 'slime', 'golem']; ambush(rnd.pick(pool)); } }
+  if (up(h) && Game.phase === 'play' && !L.hub) { L.quiet = L.near ? 0 : L.quiet + dt; const inExit = L.room[cellOf(h.x, h.z)] === L.exit.i; if (L.quiet > (inExit ? 2.5 : 0.7) && L.ambush < 18) { L.quiet = 0; L.ambush++; const pool = L.th.name === 'crypt' ? ['bat', 'mage', 'skel', 'rat'] : L.th.name === 'forge' ? ['golem', 'mage', 'slime', 'bat', 'skel'] : L.th.name === 'cells' ? ['slime', 'bat', 'rat', 'mage', 'golem'] : ['rat', 'bat', 'skel', 'mage', 'slime', 'golem']; ambush(rnd.pick(pool)); } }
 }
 function ambush(kind, n = kind === 'rat' ? 3 + (Game.depth > 3) : kind === 'bat' ? 2 + (Game.depth > 3) : kind === 'golem' ? 1 : 1 + (Game.depth > 2)) { let k = 0; for (let t = 0; t < 60 && k < n; t++) { const a = rnd.r(0, TAU), q = rnd.r(3.6, 6.5), x = hero.x + Math.sin(a) * q, z = hero.z + Math.cos(a) * q, i = cellOf(x, z); if (x < 1 || z < 1 || x > GW - 2 || z > GH - 2 || !L.floor[i] || blockedCell(i) || L.trap[i] || L.doorAt.has(i) || !clearLine(hero.x, hero.z, x, z, 0.1, false)) continue; const m = spawn(kind, x, z, L.room[i]); m.awake = true; m.rise = 0.75; m.a = toHero(m); k++; } }
 function wave() { const main = L.th.name === 'cells' ? 'slime' : L.th.name === 'forge' ? 'golem' : L.th.name === 'crypt' ? 'mage' : 'skel'; ambush(main, main === 'golem' ? 1 : Math.min(3, 1 + (Game.depth >> 1))); ambush(rnd.ch(0.55) ? 'bat' : 'rat', 2 + (Game.depth > 2)); if (Game.depth > 1 && main !== 'mage') ambush('mage', 1); }

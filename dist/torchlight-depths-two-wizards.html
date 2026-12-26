@@ -12,12 +12,55 @@ canvas{position:fixed;left:0;top:0;display:block;image-rendering:pixelated}
 #snd{position:fixed;right:0;bottom:0;margin:0;padding:12px;min-width:44px;min-height:44px;border:0;background:none;color:inherit;cursor:pointer;opacity:.8;line-height:0}
 #snd canvas{position:static;pointer-events:none;margin-left:auto}
 #snd:focus-visible{outline:2px solid #e8a24a;outline-offset:-4px}
+#ui{position:fixed;inset:0;pointer-events:none;font:600 14px/1.35 system-ui,-apple-system,sans-serif;color:#f2e6cc}
+#ui [hidden]{display:none!important}
+.u-btn{pointer-events:auto;border:2px solid #7d5d2f;background:rgba(12,9,7,.88);color:#f3e6ca;border-radius:8px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,150,.18);transition:transform .08s,border-color .15s,background .15s;touch-action:manipulation}
+.u-btn:active{transform:scale(.96)}
+#hubBar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,18px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(92vw,420px)}
+.hub-hint{font-size:12px;color:#d6c7a8;text-shadow:0 1px 4px #000;letter-spacing:.04em}
+.hub-row{display:flex;gap:10px;width:100%}
+.hub-pick{flex:1;padding:10px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px}
+.hub-pick strong{font-size:15px;letter-spacing:.03em}
+.hub-pick span{font-size:11px;opacity:.82;font-weight:500}
+#btnB3f{border-color:#c89238;background:linear-gradient(180deg,rgba(46,30,12,.92),rgba(18,12,7,.92))}
+#btnB3f strong{color:#f7c95c}
+#btnInf{border-color:#8b5ad6;background:linear-gradient(180deg,rgba(32,18,52,.92),rgba(14,10,22,.92))}
+#btnInf strong{color:#cda2ff}
+#btnHub{position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom,12px));padding:8px 13px;min-height:40px;font-size:12px;opacity:.88;letter-spacing:.04em}
+#clearCard{pointer-events:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,340px);padding:20px 18px 18px;border:2px solid #d4a243;border-radius:10px;background:rgba(12,9,7,.93);box-shadow:0 12px 36px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,224,140,.25);text-align:center;display:flex;flex-direction:column;gap:12px}
+.cl-kicker{font-size:11px;letter-spacing:.18em;color:#d4a243;font-weight:700}
+.cl-title{font-size:22px;font-weight:800;color:#ffe296;text-shadow:0 2px 10px rgba(240,170,60,.45)}
+.cl-stats{font-size:13px;color:#dfd2b7;background:rgba(255,255,255,.04);border:1px solid rgba(180,140,70,.25);border-radius:6px;padding:8px 10px}
+.cl-btns{display:flex;flex-direction:column;gap:9px;margin-top:2px}
+#btnCont{padding:12px 14px;border-color:#9e6ce8;background:linear-gradient(180deg,rgba(46,24,74,.95),rgba(20,12,32,.95))}
+#btnCont strong{display:block;font-size:14px;color:#d9b5ff}
+#btnCont span{display:block;font-size:11px;color:#cbbde0;font-weight:500;margin-top:2px}
+#btnBack{padding:10px 14px;font-size:13px;color:#e6d6b8}
 #fail{position:fixed;inset:0;display:none;place-items:center;color:#c9b89a;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="Torchlight Depths: Two Wizards, a self-playing dungeon game"></canvas>
 <canvas id="hud" aria-hidden="true"></canvas>
+<div id="ui">
+  <div id="hubBar" hidden>
+    <div class="hub-hint">階段へ歩くかボタンで行き先を選択</div>
+    <div class="hub-row">
+      <button id="btnB3f" class="u-btn hub-pick" type="button"><strong>地下3階</strong><span>B3F ボス討伐クリア</span></button>
+      <button id="btnInf" class="u-btn hub-pick" type="button"><strong>無限ダンジョン</strong><span>∞ 果てなき深淵</span></button>
+    </div>
+  </div>
+  <button id="btnHub" class="u-btn" type="button" hidden>入口へ</button>
+  <div id="clearCard" hidden>
+    <div class="cl-kicker">DUNGEON CONQUERED</div>
+    <div class="cl-title">地下3階 クリア！</div>
+    <div id="clearStats" class="cl-stats"></div>
+    <div class="cl-btns">
+      <button id="btnCont" class="u-btn" type="button"><strong>無限ダンジョンへ挑む</strong><span>強化・HPを引き継いで B4F から続行</span></button>
+      <button id="btnBack" class="u-btn" type="button">入口へ戻る</button>
+    </div>
+  </div>
+</div>
 <button id="snd" aria-label="Sound"><canvas id="sndc"></canvas></button>
 <div id="fail">This game needs WebGL 2, which this browser does not offer.</div>
 <script>
@@ -4863,6 +4906,43 @@ function populate(L, r) {
   for (const C of L.corr) if (r.ch(0.88)) { const m = Math.round((C.s + C.e) / 2), kind = r.pick(['rat', 'bat', 'slime', 'mage']); for (let q = 0; q < (kind === 'rat' || kind === 'bat' ? 2 : 1); q++) L.spawns.push({ kind, x: C.hor ? m + q : C.k + q, z: C.hor ? C.k + q : m + q, room: C.i }); }
 }
 
+// entrance sanctuary: two side-by-side staircases leading to the 3-floor trial (left) and the endless abyss (right)
+function makeHub(seed) {
+  const r = RNG((seed ^ 0x4b1d2c3f) >>> 0), th = THEMES[0];
+  const L = { depth: 0, seed, th, ti: 0, boss: false, loop: 0, hub: true, rooms: [], corr: [], doors: [], lights: [], flames: [], chests: [], breaks: [], spikes: [], blades: [], spawns: [], props: [], puddles: [],
+    floor: new Uint8Array(GW * GH), block: new Uint8Array(GW * GH), room: new Int8Array(GW * GH).fill(-1), trap: new Uint8Array(GW * GH), hmap: new Float32Array(GW * GH), noPlace: new Uint8Array(GW * GH), hs: new Float32Array(GW * GH).fill(0.5) };
+  const id = (x, z) => z * GW + x; L.id = id;
+  const R = { i: 0, mx: 1, mz: 1, kind: 'hub', parent: null, x0: 22, z0: 22, x1: 33, z1: 32, cx: 27.5, cz: 27, dist: 0, ents: [], kids: 0 };
+  L.rooms.push(R); L.start = L.exit = R;
+  for (let z = R.z0; z <= R.z1; z++) for (let x = R.x0; x <= R.x1; x++) { L.floor[id(x, z)] = 1; L.room[id(x, z)] = 0; }
+  const F = (x, z) => x >= 0 && z >= 0 && x < GW && z < GH && L.floor[id(x, z)]; L.F = F;
+  for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) {
+    if (F(x, z)) continue; let near = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) near = near || F(x + a, z + b);
+    if (!near) continue;
+    const low = F(x - 1, z) || F(x, z - 1) || F(x - 1, z - 1) || F(x - 2, z - 2) || F(x - 2, z - 1) || F(x - 1, z - 2);
+    L.hmap[id(x, z)] = low ? H_LOW : H_WALL;
+  }
+  const prop = (kind, x, z, o = {}) => L.props.push({ kind, x, z, a: o.a ?? 0, s: o.s ?? 1, seed: r.i(0, 99999), R, ...o });
+  const light = (x, y, z, col, I, rad, o = {}) => L.lights.push({ x, y, z, col, I, rad, ...o });
+  // left stairs: 3-floor dungeon (warm gold/amber braziers); right stairs: endless dungeon (arcane violet braziers)
+  L.portals = [
+    { id: 'b3f', x0: 24, z0: R.z0, x: 24.5, z: R.z0 + 3, label: 'B3F' },
+    { id: 'endless', x0: 30, z0: R.z0, x: 30.5, z: R.z0 + 3, label: 'ENDLESS' },
+  ];
+  L.stairs = L.portals[0];
+  for (const S of L.portals) for (let z = 0; z < 3; z++) for (let x = 0; x < 2; x++) { const i = id(S.x0 + x, S.z0 + z); L.block[i] = 2; L.floor[i] = 1; L.hs[i] = 0.5; L.noPlace[i] = 1; }
+  const braz = (x, z, col, lcol) => { const i = id(x, z); L.block[i] = 1; L.hmap[i] = 0.7; L.hs[i] = 0.36; prop('brazier', x, z); L.flames.push({ x, y: 1.0, z, s: 1.38, col }); light(x, 1.35, z, lcol, 2.7, 7.8, { fire: 1 }); };
+  braz(23, 23, 0, [1.0, 0.56, 0.16]); braz(26, 23, 0, [1.0, 0.56, 0.16]);
+  braz(29, 23, 3, [0.64, 0.3, 1.0]); braz(32, 23, 3, [0.64, 0.3, 1.0]);
+  for (const x of [24.5, 27.5, 30.5]) prop('banner', x, R.z0 - 0.5, { north: true });
+  for (const z of [25, 29]) { prop('sconce', R.x0 - 0.5, z, { north: false }); L.flames.push({ x: R.x0 - 0.16, y: 1.92, z, s: 1, col: 0 }); light(R.x0 + 0.02, 1.95, z, th.fire, 2.3, 7.5, { fire: 1 }); }
+  L.shrine = { x: 27.5, z: 28, peds: [] };
+  prop('rune', 27.5, 28); light(27.5, 1.5, 28, [0.32, 0.55, 0.95], 1.5, 6.2);
+  prop('moon', 27.5, 28, { floor: 1 });
+  L.puddles.push({ x: 24.5, z: 26.2, r: 0.9 }, { x: 30.5, z: 26.2, r: 0.9 });
+  return L;
+}
+
 // ---------------------------------------------------------------- renderer, camera, shared uniforms, materials, post-process
 const glCanvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -5021,7 +5101,7 @@ function buildWorld(L) {
     const solid = new Geo(), floor = new Geo(), shade = new Geo(); a.k = k;
     buildStone(L, a, k, owner, solid, floor, shade);
     for (const p of L.props) if (p.R === a.R) buildProp(L, p, solid, shade);
-    if (a.R === L.exit) buildStairs(L, solid);
+    if (a.R === L.exit) (L.portals || [L.stairs]).forEach(st => buildStairs(L, solid, st));
     if (solid.p.length) { const g = solid.build(); bakeVerts(L, g); const m = new THREE.Mesh(g, matSolid); m.receiveShadow = true; G.add(m); }
     if (floor.p.length) { const m = new THREE.Mesh(floor.build(), matFloor); m.receiveShadow = true; G.add(m); }
     if (shade.p.length) { const m = new THREE.Mesh(shade.build(), matProxy); m.castShadow = true; G.add(m); }
@@ -5109,13 +5189,14 @@ function buildProp(L, p, g, shade) {
 }
 const moonPanes = [];
 
-function buildStairs(L, g) {
-  const { x0, z0 } = L.stairs, S = L.th.stone, n = 7, D = 3 / n; let c;
+function buildStairs(L, g, st = L.stairs) {
+  const { x0, z0 } = st, S = L.th.stone, n = 7, D = 3 / n; let c;
+  const trim = st.id === 'b3f' ? [0.68, 0.52, 0.24] : st.id === 'endless' ? [0.46, 0.34, 0.68] : S;
   const X0 = x0 - 0.5, X1 = x0 + 1.5, Z1 = z0 + 2.5, Z0 = z0 - 0.5;
   for (let k = 0; k < n; k++) { const y = -(k + 1) * 0.3, z = Z1 - k * D; c = S.map(v => v * (1.0 - k * 0.105)); g.quad([X0, y, z], [X1, y, z], [X1, y, z - D], [X0, y, z - D], c); g.quad([X0, y - 0.3, z - D + 0.001], [X1, y - 0.3, z - D + 0.001], [X1, y, z - D + 0.001], [X0, y, z - D + 0.001], c.map(v => v * 0.6)); g.block(X0 + 0.04, y, z - D, X1 - 0.04, y + 0.025, z - 0.02, c.map(v => v * 1.15), 0.01); }
   for (let k = 0; k < 6; k++) { const z = Z0 + k * 0.5; c = S.map(v => v * 0.7 * (0.85 + fx() * 0.3)); g.quad([X0, -2.4, z + 0.5], [X0, -2.4, z], [X0, 0, z], [X0, 0, z + 0.5], c); }
   g.quad([X0, -2.4, Z0], [X1, -2.4, Z0], [X1, 0, Z0], [X0, 0, Z0], S.map(v => v * 0.35));
-  for (const [a, b, d, e] of [[X0 - 0.12, Z0, X0 + 0.06, Z1], [X1 - 0.06, Z0, X1 + 0.12, Z1]]) for (let k = 0; k < 6; k++) { const q = lerp(b, e, k / 6); g.block(a, 0, q + 0.01, d, 0.22 + fx() * 0.05, q + 0.49, S.map(v => v * (0.9 + fx() * 0.3)), 0.012); }
+  for (const [a, b, d, e] of [[X0 - 0.12, Z0, X0 + 0.06, Z1], [X1 - 0.06, Z0, X1 + 0.12, Z1]]) for (let k = 0; k < 6; k++) { const q = lerp(b, e, k / 6); g.block(a, 0, q + 0.01, d, 0.22 + fx() * 0.05, q + 0.49, trim.map(v => v * (0.9 + fx() * 0.3)), 0.012); }
 }
 
 // ---- light baking ------------------------------------------------------------------------------------------------------------
@@ -5387,7 +5468,7 @@ let arcI = 0;
 function slash(x, z, ang, reach, half, tilt, dir, dur, col, y = 0.95) { const A = arcs[arcI = (arcI + 1) % arcs.length], b = A.m.geometry.userData.base, P = A.m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const a = b[i * 3] * half, r = b[i * 3 + 1] * reach; P.setXYZ(i, Math.sin(a) * r, Math.sin(a) * r * tilt, Math.cos(a) * r); } P.needsUpdate = true; A.m.position.set(x, y, z); A.m.rotation.y = ang; A.m.visible = true; A.t = 0; A.d = dur; A.m.material.uniforms.c.value.set(...col); A.m.material.uniforms.dir.value = dir; }
 
 // ================================================================ game state and rules
-const Game = { seed: 1, depth: 1, gold: 0, slain: 0, t: 0, L: null, mode: 'attract', phase: 'play', phaseT: 0, stop: 0, shake: 0, hurt: 0, msg: '', msgT: 0, title: 2.4, runs: 0, chain: 0, best: 0, fade: 0 };
+const Game = { seed: 1, depth: 1, dungeon: 'endless', maxDepth: 0, hub: false, gold: 0, slain: 0, t: 0, L: null, mode: 'attract', phase: 'play', phaseT: 0, stop: 0, shake: 0, hurt: 0, msg: '', msgT: 0, title: 2.4, runs: 0, chain: 0, best: 0, fade: 0 };
 let rnd = RNG(1), L = null, mons = [], items = [];
 // two wizards. `hero` is whichever one the rules are looking at right now; `lead` is the one in front (or the player's)
 const Share = { potions: 1, key: false, lv: { heart: 0, sword: 0, torch: 0 } };
@@ -5490,22 +5571,50 @@ function dropItem(kind, x, y0z, y = 0.5, still = false) {
 }
 function coins(n, x, z, y = 0.5) { for (let i = 0; i < n; i++) { if (items.length > 150) { Game.gold++; continue; } const q = dropItem('coin', x, z, y), a = fx() * TAU, v = fx.r(0.8, 2.6); q.vx = Math.cos(a) * v; q.vz = Math.sin(a) * v; q.vy = fx.r(2.6, 4.8); } }
 
-function startRun(seed) {
+function startRun(seed, dungeon = null) {
   Game.seed = seed >>> 0; rnd = RNG(Game.seed ^ 0x5bd1e995); Game.depth = 1; Game.gold = 0; Game.slain = 0; Game.runs++; Share.potions = 2; Share.key = false; Share.lv = { heart: 0, sword: 0, torch: 0 };
   for (const h of party) {
     if (h.rig) h.rig.free(); h.rig = makeRig(h.kind === 'fire' ? fireDef : iceDef, dynMat({ rim: 0.5, glow: h.kind === 'fire' ? [2.2, 0.9, 0.2] : [0.5, 1.25, 2.6] }), false); h.rig.mesh.traverse(o => { if (o.isBone) o.rotation.order = 'YXZ'; }); scene.add(h.rig.mesh);
-    Object.assign(h, { maxHp: BASE.maxHp, hp: BASE.maxHp, state: 'move', t: 0, vx: 0, vz: 0, a: 0.8, inv: 0, combo: -1, buf: 0, rollCd: 0, ph: 0, flash: 0, cape: [0, 0, 0], flare: 0, dim: 1, y: 0, amt: 0, rev: 0, falls: 0 });
+    Object.assign(h, { maxHp: BASE.maxHp, hp: BASE.maxHp, state: 'move', t: 0, vx: 0, vz: 0, a: Math.PI, inv: 0, combo: -1, buf: 0, rollCd: 0, ph: 0, flash: 0, cape: [0, 0, 0], flare: 0, dim: 1, y: 0, amt: 0, rev: 0, falls: 0 });
   }
-  lead = hero = party[0]; bots.forEach(b => b.reset()); enterDepth(1);
+  lead = hero = party[0]; bots.forEach(b => b.reset());
+  if (dungeon) { Game.dungeon = dungeon; Game.maxDepth = dungeon === 'b3f' ? 3 : 0; enterDepth(1); } else enterHub();
+}
+function enterHub() {
+  Game.hub = true; Game.depth = 0; Game.dungeon = 'hub'; Game.maxDepth = 0;
+  L = Game.L = makeHub(Game.seed); buildWorld(L); setupLevel(); bolts = []; ebolts = [];
+  lead = hero = party[0]; Share.key = false;
+  party.forEach((h, i) => Object.assign(h, { x: 26.6 + i * 1.8, z: 28.4, vx: 0, vz: 0, a: Math.PI, state: 'move', t: 0, combo: -1, ghost: false, y: 0, rev: 0 }));
+  view.focus.set(27.5, 0.5, 26.4); Game.phase = 'play'; Game.phaseT = 0; Game.fade = 0; L.t = 0; U.uHero.value.set(hero.x, 0, hero.z);
+  for (let i = 0; i < 90; i++) dust(true); bots.forEach(b => b.newLevel());
 }
 function enterDepth(d) {
-  Game.depth = d; Game.best = Math.max(Game.best, d); L = Game.L = makeLevel(d, Game.seed * 31 + d * 1013); buildWorld(L); setupLevel(); bolts = []; ebolts = [];
+  Game.hub = false; Game.depth = d; Game.best = Math.max(Game.best, d); L = Game.L = makeLevel(d, Game.seed * 31 + d * 1013); buildWorld(L); setupLevel(); bolts = []; ebolts = [];
   const S = L.start; let at = [Math.round(S.cx), Math.round(S.cz)], bd = 99; for (let z = S.z0 + 1; z < S.z1; z++) for (let x = S.x0 + 1; x < S.x1; x++) { const i = L.id(x, z); if (blockedCell(i) || blockedCell(i + 1) || L.trap[i] || L.trap[i + 1]) continue; const q = Math.hypot(x - S.cx, z - S.cz); if (q < bd) { bd = q; at = [x, z]; } }
   if (Game.mode === 'attract' && d > 1) lead = party[d % 2 ? 0 : 1]; hero = lead; Share.key = false; // they take turns going first
   for (const h of party) { if (h.state === 'down') h.hp = 3; Object.assign(h, { x: at[0] + (h === lead ? 0 : 1), z: at[1], vx: 0, vz: 0, state: 'move', t: 0, combo: -1, ghost: false, y: 0, rev: 0 }); collide(h); for (const m of mons) if (dist(m, h) < 2.6) { m.x += (m.x - h.x) || 1; settle(m); } }
-  view.focus.set(hero.x, 0.5, hero.z); Game.phase = 'play'; Game.fade = 0; L.t = 0; U.uHero.value.set(hero.x, 0, hero.z);
+  view.focus.set(hero.x, 0.5, hero.z); Game.phase = 'play'; Game.phaseT = 0; Game.fade = 0; L.t = 0; U.uHero.value.set(hero.x, 0, hero.z);
+  if (Game.dungeon === 'b3f') say('B' + d + 'F / 3'); else if (d === 1) say('ENDLESS B1F');
   for (let i = 0; i < 90; i++) dust(true); bots.forEach(b => b.newLevel());
 }
+function clearDungeon() {
+  Game.phase = 'clear'; Game.phaseT = 0; Game.fade = 0; snd('upgrade', 1); snd('key', 0.9);
+  for (const q of party) { if (q.state === 'stairs') { q.state = 'move'; q.ghost = false; q.y = 0; } q.vx = q.vz = 0; burst(PK.ember, 24, q.x, 1.0, q.z, 2.2, 2.8, 1.1, 0.08, [2.8, 1.9, 0.4]); }
+}
+function chooseDungeon(id) {
+  if (Game.phase === 'clear' && id === 'endless') {
+    Game.dungeon = 'endless'; Game.maxDepth = 0;
+    for (const q of party) { if (q.state === 'down') q.state = 'move'; q.hp = Math.min(q.maxHp, Math.max(4, q.hp + 2)); }
+    enterDepth(Game.depth + 1); say('ENDLESS B' + Game.depth + 'F'); return;
+  }
+  if (L && L.hub && Game.phase === 'play') {
+    Game.dungeon = id; Game.maxDepth = id === 'b3f' ? 3 : 0;
+    L.stairs = L.portals.find(p => p.id === id) || L.portals[0];
+    Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); return;
+  }
+  startRun((Game.seed * 16807 + 11) >>> 0, id);
+}
+function returnToHub() { startRun((Game.seed * 16807 + 11) >>> 0); }
 
 // ---------------------------------------------------------------- the hero: same rules for the player and for the self-play
 // casting: two quick bolts, then a big one. fire bursts, ice pierces and slows; the big ones burn an area or freeze it
@@ -5836,10 +5945,18 @@ function stepWorld(dt) {
   items = items.filter(i => !i.gone); coinMesh.count = n; coinMesh.instanceMatrix.needsUpdate = true;
   // shrine: stand before a pedestal and the gold turns into strength
   for (const p of L.shrine.peds) { h = nearWiz({ x: p.bx, z: p.bz }); p.cd -= dt; p.m.rotation.y += dt * (p.cost && Game.gold >= p.cost ? 1.8 : 0.5); p.m.position.y = 1.12 + Math.sin(L.t * 2 + p.x) * 0.05; p.cost = upCost(h.lv[p.what]); if (h.state === 'move' && p.cd <= 0 && Math.hypot(h.x - p.bx, h.z - p.bz) < 0.55) { p.stay = (p.stay || 0) + dt; if (p.stay > 0.3 && Game.gold >= p.cost) as(h, () => buy(p)); } else p.stay = 0; if (Game.gold >= p.cost && fx() < dt * 5) part(PK.ember, p.x + fx.r(-0.3, 0.3), 0.85, p.z + fx.r(-0.3, 0.3), 0, 0.8, 0, 1, 0.06, 0.3, 0.9, 2.4); }
-  // stairs
-  h = lead; const S = L.stairs; if (up(h) && h.state !== 'stairs' && Game.phase === 'play' && Math.abs(h.x - S.x) < 0.85 && h.z < S.z + 0.12 && h.z > S.z - 0.6 && h.state === 'move' && Game.intent.mz < -0.6 && (S.hold = (S.hold || 0) + dt) > 0.22) { h.state = 'stairs'; h.t = 0; h.ghost = true; Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); } if (Game.intent.mz > -0.6) S.hold = 0;
+  // stairs (in the entrance hub, either staircase picks the destination dungeon)
+  h = lead; const sList = L.portals || [L.stairs];
+  for (const S of sList) {
+    if (up(h) && h.state !== 'stairs' && Game.phase === 'play' && Math.abs(h.x - S.x) < (L.hub ? 1.0 : 0.85) && h.z < S.z + (L.hub ? 0.35 : 0.12) && h.z > S.z - 0.6 && h.state === 'move' && Game.intent.mz < -0.5) {
+      if ((S.hold = (S.hold || 0) + dt) > (L.hub ? 0.14 : 0.22)) {
+        L.stairs = S; if (S.id) { Game.dungeon = S.id; Game.maxDepth = S.id === 'b3f' ? 3 : 0; }
+        h.state = 'stairs'; h.t = 0; h.ghost = true; Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); break;
+      }
+    } else S.hold = 0;
+  }
   // never a long quiet spell: something crawls out when nothing has been near for a while
-  if (up(h) && Game.phase === 'play') { L.quiet = L.near ? 0 : L.quiet + dt; const inExit = L.room[cellOf(h.x, h.z)] === L.exit.i; if (L.quiet > (inExit ? 2.5 : 0.7) && L.ambush < 18) { L.quiet = 0; L.ambush++; const pool = L.th.name === 'crypt' ? ['bat', 'mage', 'skel', 'rat'] : L.th.name === 'forge' ? ['golem', 'mage', 'slime', 'bat', 'skel'] : L.th.name === 'cells' ? ['slime', 'bat', 'rat', 'mage', 'golem'] : ['rat', 'bat', 'skel', 'mage', 'slime', 'golem']; ambush(rnd.pick(pool)); } }
+  if (up(h) && Game.phase === 'play' && !L.hub) { L.quiet = L.near ? 0 : L.quiet + dt; const inExit = L.room[cellOf(h.x, h.z)] === L.exit.i; if (L.quiet > (inExit ? 2.5 : 0.7) && L.ambush < 18) { L.quiet = 0; L.ambush++; const pool = L.th.name === 'crypt' ? ['bat', 'mage', 'skel', 'rat'] : L.th.name === 'forge' ? ['golem', 'mage', 'slime', 'bat', 'skel'] : L.th.name === 'cells' ? ['slime', 'bat', 'rat', 'mage', 'golem'] : ['rat', 'bat', 'skel', 'mage', 'slime', 'golem']; ambush(rnd.pick(pool)); } }
 }
 function ambush(kind, n = kind === 'rat' ? 3 + (Game.depth > 3) : kind === 'bat' ? 2 + (Game.depth > 3) : kind === 'golem' ? 1 : 1 + (Game.depth > 2)) { let k = 0; for (let t = 0; t < 60 && k < n; t++) { const a = rnd.r(0, TAU), q = rnd.r(3.6, 6.5), x = hero.x + Math.sin(a) * q, z = hero.z + Math.cos(a) * q, i = cellOf(x, z); if (x < 1 || z < 1 || x > GW - 2 || z > GH - 2 || !L.floor[i] || blockedCell(i) || L.trap[i] || L.doorAt.has(i) || !clearLine(hero.x, hero.z, x, z, 0.1, false)) continue; const m = spawn(kind, x, z, L.room[i]); m.awake = true; m.rise = 0.75; m.a = toHero(m); k++; } }
 function wave() { const main = L.th.name === 'cells' ? 'slime' : L.th.name === 'forge' ? 'golem' : L.th.name === 'crypt' ? 'mage' : 'skel'; ambush(main, main === 'golem' ? 1 : Math.min(3, 1 + (Game.depth >> 1))); ambush(rnd.ch(0.55) ? 'bat' : 'rat', 2 + (Game.depth > 2)); if (Game.depth > 1 && main !== 'mage') ambush('mage', 1); }
@@ -5852,10 +5969,10 @@ function buy(p) {
 // each wizard has one of these. the one in front leads the way, the other keeps close and fights on its own
 const makeBot = n => ({
   n, reset() { this.r = RNG(Game.seed ^ 0x9e3779b9 ^ n * 7717); this.bad = new Map(); this.newLevel(); this.coin = 0; this.dogs = 0; },
-  newLevel() { this.goal = null; this.path = null; this.pt = 0; this.progT = 0; this.nudge = 0; this.target = null; this.back = 0; this.kite = 0; this.remain = 1e9; this.gt = 0; this.bad && this.bad.clear(); this.circ = 0; this.hold = 0; this.wait = 0; this.side = n ? 1 : -1; },
+  newLevel() { this.goal = null; this.path = null; this.pt = 0; this.progT = 0; this.nudge = 0; this.target = null; this.back = 0; this.kite = 0; this.hubPick = null; this.hubWait = 4.5; this.remain = 1e9; this.gt = 0; this.bad && this.bad.clear(); this.circ = 0; this.hold = 0; this.wait = 0; this.side = n ? 1 : -1; },
   progress() { this.progT = 0; },
   isBad(k) { const t = this.bad.get(k); return t && t > Game.t; },
-  name() { const h = party[n]; return h.state === 'dead' || h.state === 'down' ? h.state : this.fighting ? 'fight ' + this.fighting : this.helping ? 'help' : h !== lead ? 'follow' : this.goal ? this.goal.key : 'think'; },
+  name() { const h = party[n]; return h.state === 'dead' || h.state === 'down' ? h.state : this.fighting ? 'fight ' + this.fighting : this.helping ? 'help' : L && L.hub ? (h === lead ? 'hub' : 'follow') : h !== lead ? 'follow' : this.goal ? this.goal.key : 'think'; },
 
   think(dt) {
     const I = { mx: 0, mz: 0, attack: false, dodge: false, potion: false }, h = hero, o = mate(h), front = h === lead; this.pt -= dt; this.gt -= dt; this.back -= dt; this.kite -= dt; this.nudge -= dt; this.fighting = ''; this.helping = false;
@@ -5871,7 +5988,16 @@ const makeBot = n => ({
     if (o.state === 'down' && Game.phase === 'play') { const risk = foes.filter(m => !(m.frz > 0) && (dist(m, o) < 2.8 && sees(o, m) || dist(m, h) < 2.4 && sees(h, m))).length; if (!risk || o.rev > 0.5) { this.helping = true; if (gap < 1.0 || this.walk(I, o.x, o.z, 1.0) === true) { I.mx = I.mz = 0; this.progress(); } return I; } }
     if (!front && gap > 9.5) { this.follow(I, o, gap); return I; }
     if (foes.length && this.fight(I, dt, foes, o)) return I;
-    this.target = null; if (gap < 4) this.hold = 0; if (front && Game.mode === 'attract' && gap > 7 && up(o) && this.hold < 4) { this.hold += dt; this.progress(); return I; } // wait for the other one, but not for ever
+    this.target = null;
+    if (L.hub) {
+      if (!front) { this.follow(I, o, gap); return I; }
+      if ((this.hubWait -= dt) > 0) { this.progress(); return I; }
+      if (!this.hubPick) this.hubPick = L.portals[Game.runs % 2 === 1 ? 1 : 0];
+      const S = this.hubPick;
+      if (Math.abs(h.x - S.x) < 0.45 && h.z < S.z + 0.45) { I.mx = clamp((S.x - h.x) * 2, -0.4, 0.4); I.mz = -1; return I; }
+      this.walk(I, S.x, S.z + 0.25, 0.05); return I;
+    }
+    if (gap < 4) this.hold = 0; if (front && Game.mode === 'attract' && gap > 7 && up(o) && this.hold < 4) { this.hold += dt; this.progress(); return I; } // wait for the other one, but not for ever
     if (front) this.quest(I, dt); else this.follow(I, o, gap); return I;
   },
   // stay a step behind and to the side; make room when the other one comes this way
@@ -6102,7 +6228,7 @@ function poseMon(m, dt) {
 const Hud = window.Hud = (() => {
   const cv = document.getElementById('hud'), cx = cv.getContext('2d'), sb = document.getElementById('snd'), sc = document.getElementById('sndc'), sx = sc.getContext('2d');
   const F = {};
-  const src = { A: '7C1211127C', B: '7F49494936', C: '3E41414122', D: '7F4141413E', E: '7F49494941', F: '7F09090901', G: '3E41415132', H: '7F0808087F', I: '00417F4100', J: '2040413F01', K: '7F08142241', L: '7F40404040', M: '7F020C027F', N: '7F0408107F', O: '3E4141413E', P: '7F09090906', Q: '3E4151215E', R: '7F09192946', S: '4649494931', T: '01017F0101', U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0708700807', Z: '6151494543', 0: '3E5149453E', 1: '00427F4000', 2: '4261514946', 3: '2141454B31', 4: '1814127F10', 5: '2745454539', 6: '3C4A494930', 7: '0171090503', 8: '3649494936', 9: '064949291E', ' ': '0000000000' };
+  const src = { A: '7C1211127C', B: '7F49494936', C: '3E41414122', D: '7F4141413E', E: '7F49494941', F: '7F09090901', G: '3E41415132', H: '7F0808087F', I: '00417F4100', J: '2040413F01', K: '7F08142241', L: '7F40404040', M: '7F020C027F', N: '7F0408107F', O: '3E4141413E', P: '7F09090906', Q: '3E4151215E', R: '7F09192946', S: '4649494931', T: '01017F0101', U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0708700807', Z: '6151494543', 0: '3E5149453E', 1: '00427F4000', 2: '4261514946', 3: '2141454B31', 4: '1814127F10', 5: '2745454539', 6: '3C4A494930', 7: '0171090503', 8: '3649494936', 9: '064949291E', '/': '6010080402', '!': '00005F0000', ' ': '0000000000' };
   for (const k in src) F[k] = src[k].match(/../g).map(h => parseInt(h, 16));
   const SP = { // sprites: one letter per picture cell
     heart: ['.oo...oo.', 'orro.orro', 'orwrorrro', 'orrrrrrro', '.orrrrro.', '..orrro..', '...oro...', '....o....'], coin: ['..ooo..', '.oyyyo.', 'oywyygo', 'oywyygo', 'oyyyygo', '.oygyo.', '..ooo..'], skull: ['.ooooo.', 'obbbbbo', 'obobobo', 'obobobo', 'obbobbo', '.obbbo.', '.obobo.', '..ooo..'], stair: ['oooo....', 'obbo....', 'obboooo.', 'occobbo.', '.ooobboo', '...occbo', '....oobo', '......oo'], potion: ['..ooo..', '..odo..', '..obo..', '.orrro.', 'orwrrro', 'orrrrro', '.orrro.', '..ooo..'], hat: ['....oo...', '...ohho..', '...ohho..', '..ohhhho.', '..otttto.', 'ohhhhhhho', '.ooooooo.'],
@@ -6110,7 +6236,7 @@ const Hud = window.Hud = (() => {
   };
   const PAL = { o: '#0a0705', r: '#c8342c', w: '#ffc9b0', y: '#f0b63c', g: '#a86a1c', b: '#d9ceb4', c: '#8d8473', d: '#8a5a34', x: '#3a1a1a', h: '#b5392a', t: '#e0b04a' };
   const HAT = [{ h: '#b5392a', t: '#e0b04a' }, { h: '#4a7fc4', t: '#dbe8f2' }], GREY = { h: '#4a4540', t: '#6b645a' };
-  let S = 3, W = 1, H = 1, dpr = 1, last = '';
+  let S = 3, W = 1, H = 1, dpr = 1, last = ''; const hv = new THREE.Vector3();
   const sprite = (c, s, x, y, k, half = 1, tint = null) => { const p = SP[s]; for (let j = 0; j < p.length; j++) for (let i = 0; i < p[j].length; i++) { let q = p[j][i]; if (q === '.') continue; if (s === 'heart' && q !== 'o' && i > 4 && half < 1 || s === 'heart' && q !== 'o' && half <= 0) q = 'x'; c.fillStyle = tint && tint[q] || PAL[q]; c.fillRect(x + i * k, y + j * k, k, k); } };
   const width = (t, k) => t.length * 6 * k - k;
   const text = (c, t, x, y, k, col, al = 1) => { c.globalAlpha = al; for (const pass of [0, 1]) { c.fillStyle = pass ? col : '#080504'; let X = x; for (const ch of t) { const g = F[ch] || F[' ']; for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) if (g[i] >> j & 1) { if (pass) c.fillRect(X + i * k, y + j * k, k, k); else c.fillRect(X + i * k - k, y + j * k - k, k * 3, k * 3); } X += 6 * k; } } c.globalAlpha = 1; };
@@ -6120,11 +6246,28 @@ const Hud = window.Hud = (() => {
     resize(w, h) { dpr = Math.min(3, window.devicePixelRatio || 1); W = Math.round(w * dpr); H = Math.round(h * dpr); cv.width = W; cv.height = H; cv.style.width = w + 'px'; cv.style.height = h + 'px'; S = Math.max(2, Math.round(clamp(Math.min(w, h) / 250, 2.1, 4) * dpr)); last = ''; soundHint(); },
     soundHint,
     draw(touch) {
-      const h = lead, bossM = mons.find(m => m.boss && m.awake && !m.dead), card = Game.phase === 'dead' && Game.phaseT > 1.5, ti = Game.title > 0 ? clamp(Math.min(Game.title * 2, (2.4 - Game.title) * 3), 0, 1) : 0, ma = Game.msgT > 0 ? clamp(Game.msgT * 2.5, 0, 1) : 0;
-      const key = [party.map(q => [q.hp, q.maxHp, q.state === 'down']).join(), lead.id, Game.mode, h.potions, h.key, Game.gold, Game.depth, Game.slain, card, ti.toFixed(1), Game.msg, ma.toFixed(1), bossM ? (bossM.hp / bossM.maxHp).toFixed(2) + bossM.kind : '', touch ? touch.key : '', W, H].join(); if (key === last) return; last = key;
+      const h = lead, bossM = mons.find(m => m.boss && m.awake && !m.dead), card = Game.phase === 'dead' && Game.phaseT > 1.5, ti = Game.title > 0 ? clamp(Math.min(Game.title * 2, (2.4 - Game.title) * 3), 0, 1) : 0, ma = Game.msgT > 0 ? clamp(Game.msgT * 2.5, 0, 1) : 0, inHub = !!(L && L.hub && Game.phase === 'play');
+      const hKey = inHub ? [Math.round(view.focus.x * 8), Math.round(view.focus.z * 8), Math.floor(L.t * 4)].join() : '';
+      const key = [party.map(q => [q.hp, q.maxHp, q.state === 'down']).join(), lead.id, Game.mode, h.potions, h.key, Game.gold, Game.depth, Game.dungeon, Game.phase, Game.slain, card, ti.toFixed(1), Game.msg, ma.toFixed(1), bossM ? (bossM.hp / bossM.maxHp).toFixed(2) + bossM.kind : '', hKey, touch ? touch.key : '', W, H].join(); if (key === last) return; last = key;
       cx.clearRect(0, 0, W, H); const k = S, m = k * 5, narrow = W < H; let y = m; party.forEach((q, r) => { const yy = m + r * 10 * k; sprite(cx, 'hat', m, yy, k, 1, up(q) ? HAT[r] : GREY); if (Game.mode === 'player' && q === lead) { cx.fillStyle = '#f3c65a'; cx.fillRect(m - 3 * k, yy + 2 * k, k, 4 * k); cx.fillRect(m - 2 * k, yy + 3 * k, k, 2 * k); } for (let i = 0; i < Math.ceil(q.maxHp / 2); i++) sprite(cx, 'heart', m + 12 * k + i * 10 * k, yy, k, clamp((q.hp - i * 2) / 2, 0, 1)); }); y = m + 21 * k;
       for (let i = 0; i < h.potions; i++) sprite(cx, 'potion', m + i * 8 * k, y, k); if (h.key) sprite(cx, 'key', m + h.potions * 8 * k + 2 * k, y + 2 * k, k);
-      const row = (s, v, yy, col) => { const t = String(v), w = width(t, k); text(cx, t, W - m - w, yy, k, col); sprite(cx, s, W - m - w - 11 * k, yy - (SP[s].length > 7 ? k / 2 | 0 : 0), k); }; row('coin', Game.gold, m, '#f3c65a'); row('stair', Game.depth, m + 11 * k, '#d9ceb4'); row('skull', Game.slain, m + 22 * k, '#d9ceb4');
+      const depthTxt = Game.hub ? 'HUB' : Game.maxDepth ? Game.depth + '/' + Game.maxDepth : String(Game.depth);
+      const depthCol = Game.hub || Game.maxDepth ? '#f3c65a' : '#cbb8f2';
+      const row = (s, v, yy, col) => { const t = String(v), w = width(t, k); text(cx, t, W - m - w, yy, k, col); sprite(cx, s, W - m - w - 11 * k, yy - (SP[s].length > 7 ? k / 2 | 0 : 0), k); }; row('coin', Game.gold, m, '#f3c65a'); row('stair', depthTxt, m + 11 * k, depthCol); row('skull', Game.slain, m + 22 * k, '#d9ceb4');
+      if (inHub && L.portals) {
+        const pk = Math.max(1, Math.round(k * 0.72)), bob = Math.round(Math.sin(L.t * 3.4) * pk * 1.4);
+        for (const P of L.portals) {
+          hv.set(P.x, 1.32, P.z - 0.55).project(camera);
+          const px = Math.round((hv.x + 1) * 0.5 * W), py = Math.round((1 - hv.y) * 0.5 * H) + bob;
+          const tw = width(P.label, pk), bw = tw + pk * 6, bh = pk * 11, bx = clamp((px - bw / 2) | 0, k * 2, W - bw - k * 2), by = (py - bh) | 0;
+          const bdr = P.id === 'b3f' ? '#d49b3b' : '#965ee0', col = P.id === 'b3f' ? '#ffd36b' : '#d6b0ff';
+          cx.fillStyle = 'rgba(10,7,5,.86)'; cx.fillRect(bx, by, bw, bh);
+          cx.fillStyle = bdr; cx.fillRect(bx, by, bw, pk); cx.fillRect(bx, by + bh - pk, bw, pk); cx.fillRect(bx, by, pk, bh); cx.fillRect(bx + bw - pk, by, pk, bh);
+          text(cx, P.label, bx + pk * 3, by + pk * 2, pk, col);
+          const ax = clamp(px, bx + pk * 3, bx + bw - pk * 3);
+          cx.fillStyle = col; cx.fillRect(ax - pk * 2, by + bh + pk, pk * 4, pk); cx.fillRect(ax - pk, by + bh + pk * 2, pk * 2, pk);
+        }
+      }
       if (bossM) {
         const w = Math.min(W * 0.56, 150 * k), bx = (W - w) / 2 | 0, by = H - m - 14 * k - (narrow ? 16 * k : 0);
         const bn = bossM.kind === 'ooze' ? 'OOZE LORD' : bossM.kind === 'lich' ? 'LICH LORD' : 'THE WARDEN', bk = Math.max(1, Math.round(k * 0.72));
@@ -6133,7 +6276,7 @@ const Hud = window.Hud = (() => {
         cx.fillStyle = '#0a0705'; cx.fillRect(bx - 2 * k, by - 2 * k, w + 4 * k, 9 * k); cx.fillStyle = '#6b5330'; cx.fillRect(bx - k, by - k, w + 2 * k, 7 * k); cx.fillStyle = '#1d0d0b'; cx.fillRect(bx, by, w, 5 * k);
         const f = Math.max(0, Math.round(w * bossM.hp / bossM.maxHp / k) * k); cx.fillStyle = bc[0]; cx.fillRect(bx, by, f, 5 * k); cx.fillStyle = bc[1]; cx.fillRect(bx, by, f, k); sprite(cx, 'skull', bx - 11 * k, by - 2 * k, k);
       }
-      if (ma > 0 && !card) { const q = k; text(cx, Game.msg, (W - width(Game.msg, q)) / 2 | 0, H * 0.2 | 0, q, '#f3c65a', ma); }
+      if (ma > 0 && !card && Game.phase !== 'clear') { const q = k; text(cx, Game.msg, (W - width(Game.msg, q)) / 2 | 0, H * 0.2 | 0, q, '#f3c65a', ma); }
       if (ti > 0) { const t = narrow ? ['TORCHLIGHT', 'DEPTHS'] : ['TORCHLIGHT DEPTHS']; const q = Math.min(k * 2, Math.floor(W * 0.82 / (t[0].length * 6))); t.forEach((s, i) => text(cx, s, (W - width(s, q)) / 2 | 0, (H * 0.13 | 0) + i * 10 * q, q, '#f0a04a', ti)); }
       if (card) { const q = Math.max(2, Math.round(k * 1.5)), rows = [['stair', 'DEPTH ' + Game.depth], ['skull', 'SLAIN ' + Game.slain]], w = 74 * q, hh = 40 * q, X = (W - w) / 2 | 0, Y = (H * 0.36 - hh / 2) | 0; cx.fillStyle = 'rgba(8,5,4,.86)'; cx.fillRect(X, Y, w, hh); cx.fillStyle = '#6b5330'; for (const r of [[X, Y, w, q], [X, Y + hh - q, w, q], [X, Y, q, hh], [X + w - q, Y, q, hh]]) cx.fillRect(...r); rows.forEach((r, i) => { sprite(cx, r[0], X + 7 * q, Y + (8 + i * 15) * q, q); text(cx, r[1], X + 20 * q, Y + (8 + i * 15) * q, q, i ? '#d9ceb4' : '#f0a04a'); }); }
       if (touch && touch.on) { cx.globalAlpha = 0.34; const ring = (X, Y, r, fill) => { cx.fillStyle = '#d9ceb4'; for (let a = 0; a < 40; a++) { const q = a / 40 * TAU; cx.fillRect(Math.round((X * dpr + Math.cos(q) * r * dpr) / k) * k, Math.round((Y * dpr + Math.sin(q) * r * dpr) / k) * k, k, k); } if (fill) cx.fillRect(X * dpr - 3 * k, Y * dpr - 3 * k, 6 * k, 6 * k); }; ring(touch.sx, touch.sy, 46); ring(touch.x, touch.y, 14, true); cx.globalAlpha = 1; }
@@ -6148,7 +6291,10 @@ function takeOver() { const was = Game.mode === 'attract'; Game.mode = 'player';
 function swap() { if (Game.mode === 'player' && up(mate(lead))) { switchLead(); snd('coin', 0.5); rings.push({ x: lead.x, z: lead.z, r: 0.8, t: 0, ice: lead.kind === 'ice' }); } }
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (MOVE[c] || c === 'Space' || c === 'Tab') e.preventDefault(); if (c === 'KeyM' && !e.repeat) { Snd.toggle(); return; } if (e.repeat) return;
-  const first = takeOver(); In.keys.add(c); In.t0.set(c, Game.real); if (first) { In.eat.add(c); return; } // the key that takes over does nothing else
+  const first = takeOver(); In.keys.add(c); In.t0.set(c, Game.real);
+  if (Game.phase === 'clear') { if (c === 'Digit1' || c === 'Enter' || c === 'Space') chooseDungeon('endless'); else if (c === 'Digit2' || c === 'Escape') returnToHub(); return; }
+  if (first) { In.eat.add(c); return; } // the key that takes over does nothing else
+  if (L && L.hub && Game.phase === 'play') { if (c === 'Digit1') { chooseDungeon('b3f'); return; } if (c === 'Digit2') { chooseDungeon('endless'); return; } }
   if (c === 'Space') In.tap = true; if (c === 'Tab' || c === 'KeyC') swap(); if (c === 'ShiftLeft' || c === 'ShiftRight') In.roll = true; if (c === 'KeyQ' || c === 'KeyE') In.drink = true;
 }, { passive: false });
 addEventListener('keyup', e => { In.keys.delete(e.code); In.eat.delete(e.code); if (Game.mode === 'player') In.last = Game.real; });
@@ -6164,6 +6310,24 @@ cvs.addEventListener('pointermove', e => { const T = In.touch; if (T.id === e.po
 const release = e => { const T = In.touch; if (T.id === e.pointerId) { T.id = null; T.on = false; In.last = Game.real; } const p = TP.get(e.pointerId); if (p) { TP.delete(e.pointerId); In.last = Game.real; if (!p.first && e.type === 'pointerup') { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (Math.hypot(dx, dy) > 28) { In.roll = true; In.rx = dx; In.rz = -dy; } else In.tap = true; } } };
 cvs.addEventListener('pointerup', release); cvs.addEventListener('pointercancel', release); cvs.addEventListener('contextmenu', e => e.preventDefault());
 document.getElementById('snd').addEventListener('click', e => { Snd.toggle(); e.currentTarget.blur(); }); // sound only; the self-play goes on
+const uiEls = { hubBar: document.getElementById('hubBar'), btnHub: document.getElementById('btnHub'), clearCard: document.getElementById('clearCard'), clearStats: document.getElementById('clearStats') };
+const bindUi = (id, fn) => { const el = document.getElementById(id); if (!el) return; el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', e => { e.stopPropagation(); e.currentTarget.blur(); Snd.gesture(); takeOver(); fn(); syncUi(); }); };
+bindUi('btnB3f', () => chooseDungeon('b3f'));
+bindUi('btnInf', () => chooseDungeon('endless'));
+bindUi('btnHub', () => returnToHub());
+bindUi('btnCont', () => chooseDungeon('endless'));
+bindUi('btnBack', () => returnToHub());
+let uiLast = '';
+function syncUi() {
+  const showHub = !!(L && L.hub && Game.phase === 'play'), showBack = !!(L && !L.hub && Game.phase === 'play'), showClear = Game.phase === 'clear';
+  const lv = Share.lv.heart + Share.lv.sword + Share.lv.torch;
+  const k = [showHub, showBack, showClear, showClear ? Game.slain : 0, showClear ? Game.gold : 0, showClear ? lv : 0].join();
+  if (k === uiLast) return; uiLast = k;
+  if (uiEls.hubBar) uiEls.hubBar.hidden = !showHub;
+  if (uiEls.btnHub) uiEls.btnHub.hidden = !showBack;
+  if (uiEls.clearCard) uiEls.clearCard.hidden = !showClear;
+  if (showClear && uiEls.clearStats) uiEls.clearStats.textContent = `撃破 ${Game.slain}体 ・ ゴールド ${Game.gold} ・ 強化 +${lv}`;
+}
 // phones count the end of a touch as a real tap, not its start, so listen to all of them, before anything else
 for (const t of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) addEventListener(t, e => { if (e.code === 'KeyM' || e.target && e.target.closest && e.target.closest('#snd')) return; Snd.gesture(); }, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => document.hidden ? Snd.hide() : Snd.show()); addEventListener('pagehide', () => Snd.hide()); addEventListener('pageshow', () => Snd.show());
@@ -6189,14 +6353,24 @@ function pollPad() { let p = null; try { p = navigator.getGamepads && [...naviga
 // ================================================================ the loop
 function tick(dt) { // one fixed step of the game
   Game.t += dt; Game.phaseT += dt; Game.msgT -= dt; Game.title -= dt;
-  if (Game.mode === 'player' && Game.real - In.last > 5) { Game.mode = 'attract'; Bot.newLevel(); }
+  if (Game.mode === 'player' && Game.phase !== 'clear' && Game.real - In.last > 5) { Game.mode = 'attract'; Bot.newLevel(); }
   hero = lead;
   if (Game.phase === 'down') { // both walk down, one behind the other
-    const S = L.stairs; Game.fade = smooth(0.6, 1.3, Game.phaseT);
+    const S = L.stairs, dur = L.hub ? 1.55 : 1.4; Game.fade = smooth(dur - 0.78, dur - 0.08, Game.phaseT);
     for (const h of [lead, mate(lead)]) as(h, () => { if (!up(h)) return stepHero(dt, NONE);
       if (h.state === 'stairs' || Math.abs(h.x - S.x) < 0.7 && h.z < S.z + 0.15 && h.z > S.z - 0.7) { h.state = 'stairs'; h.ghost = true; h.vx = (S.x + (h === lead ? -0.2 : 0.25) - h.x) * 5; h.vz = -2.1; h.x += h.vx * dt; h.z += h.vz * dt; h.a += angDiff(h.a, Math.PI) * Math.min(1, dt * 12); h.y = Math.min(0, -(S.z - 0.5 - h.z) * 0.7); h.spd = 2.1; h.ph += 2.1 * dt * 3.05; h.flash = 0; }
       else { const I = { mx: 0, mz: 0, attack: false, dodge: false, potion: false }; bots[h.id].walk(I, S.x, S.z, 0.05); if (Math.abs(h.x - S.x) < 0.6 && h.z < S.z + 0.7) I.mz = -1; stepHero(dt, I); } });
-    if (Game.phaseT > 1.4) return enterDepth(Game.depth + 1);
+    if (Game.phaseT > dur) {
+      if (L.hub) return enterDepth(1);
+      if (Game.maxDepth > 0 && Game.depth >= Game.maxDepth) return clearDungeon();
+      return enterDepth(Game.depth + 1);
+    }
+  } else if (Game.phase === 'clear') {
+    for (const h of party) as(h, () => stepHero(dt, NONE));
+    Game.fade = Game.mode === 'attract' && Game.phaseT > 5.3 ? smooth(5.3, 5.9, Game.phaseT) : Math.max(0, Game.fade - dt * 3);
+    if (fx() < dt * 16) part(PK.ember, lead.x + fx.r(-2.2, 2.2), 0.3, lead.z + fx.r(-2.2, 2.2), fx.r(-0.3, 0.3), fx.r(1.2, 2.4), fx.r(-0.3, 0.3), fx.r(0.8, 1.5), 0.075, 2.9, 1.9, 0.35);
+    if (Game.mode === 'attract' && Game.phaseT > 6) startRun(Game.seed * 16807 + 11);
+    return;
   } else {
     for (const h of party) as(h, () => { const I = h === lead && Game.mode === 'player' ? playerIntent() : bots[h.id].think(dt); if (h === lead) Game.intent = I; h.I = I; });
     for (const h of party) as(h, () => stepHero(dt, h.I)); Game.fade = Math.max(0, Game.fade - dt * 3);
@@ -6214,7 +6388,8 @@ function frameFx(dt) { // everything that only needs to look right
   poseWizard(F, dt); poseWizard(C0, dt); for (const m of mons) if (dist(m, h) < 24) { m.rig.mesh.visible = true; poseMon(m, dt); } else m.rig.mesh.visible = false;
   // camera follows smoothly and looks a little ahead
   camV.x = damp(camV.x, h.vx * 0.22, 2.5, dt); camV.z = damp(camV.z, h.vz * 0.22, 2.5, dt); const bz = mons.find(m => m.boss && m.awake), k2 = Math.max(0, 0.34 - Math.max(0, dist(o, h) - 5) * 0.06), px = (o.x - h.x) * k2 + (bz ? (bz.x - h.x) * 0.2 : 0), pz = (o.z - h.z) * k2 + (bz ? (bz.z - h.z) * 0.2 : 0); // both stay in the picture
-  view.focus.x = damp(view.focus.x, h.x + camV.x + px, 5, dt); view.focus.z = damp(view.focus.z, h.z + camV.z + pz, 5, dt); view.focus.y = 0.5; U.uHero.value.set(h.x, h.y, h.z); U.uHero2.value.set(o.x, o.y, o.z);
+  const fxT = L.hub ? lerp(h.x + camV.x + px, 28.4, 0.55) : h.x + camV.x + px, fzT = L.hub ? lerp(h.z + camV.z + pz, 26.0, 0.55) : h.z + camV.z + pz;
+  view.focus.x = damp(view.focus.x, fxT, 5, dt); view.focus.z = damp(view.focus.z, fzT, 5, dt); view.focus.y = 0.5; U.uHero.value.set(h.x, h.y, h.z); U.uHero2.value.set(o.x, o.y, o.z);
   // the torch: flame, light, sway and flicker
   const lv = Share.lv.torch, tip = F.tip, ti = C0.tip; for (const q of party) q.dim = damp(q.dim, up(q) ? 1 : 0.3, 2, dt); const fl = 1 + 0.07 * Math.sin(T * 13.1) + 0.05 * Math.sin(T * 23.7 + 1) + 0.04 * Math.sin(T * 7.3 + 2), sz = (0.72 + lv * 0.04 + F.flare * 0.4) * F.dim * (0.94 + 0.06 * fl);
   torchLight.position.set(tip.x + Math.sin(T * 9) * 0.03 - camF.x * 0.25, Math.max(0.5, tip.y + 0.4), tip.z + Math.cos(T * 8) * 0.03 - camF.z * 0.25); torchLight.intensity = (6.6 + lv * 0.85 + F.flare * 3.5) * fl * F.dim; torchLight.distance = 10.5 + lv * 0.85;
@@ -6229,12 +6404,13 @@ function frameFx(dt) { // everything that only needs to look right
   for (const m of mons) if (m.frz > 0) for (let i = 0; i < 5 && sn < 70; i++) { const a = i * 1.257 + m.x * 7, q = m.r * 0.95, k = Math.min(1, m.frz * 4); shards.setMatrixAt(sn++, _m.compose(_p.set(m.x + Math.sin(a) * q, 0.12, m.z + Math.cos(a) * q), _q.setFromEuler(_e.set(-R90 + 0.35, a, 0, 'YXZ')), _s.setScalar((0.9 + (i % 3) * 0.35) * k * (0.7 + m.r)))); } shards.count = sn; shards.instanceMatrix.needsUpdate = true;
   const vis = []; for (const f of L.flames) { const d = Math.hypot(f.x - view.focus.x, f.z - view.focus.z); if (d > 21) continue; vis.push([d, f]); if (n < NFL) { flA.setXYZW(n, f.x, f.y, f.z, f.s); flB.setXYZW(n++, 0, 0, f.col, (f.x * 0.37 + f.z * 0.71) % 1); } }
   for (const p of L.shrine.peds) if (p.what === 'torch' && n < NFL) { flA.setXYZW(n, p.x, p.m.position.y + 0.17, p.z, 0.55); flB.setXYZW(n++, 0, 0, 1, 0.4); } flameGeo.instanceCount = n; flA.needsUpdate = flB.needsUpdate = true;
-  vis.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NF; i++) { const f = i > 1 ? vis[i - 2] && vis[i - 2][1] : null, V = U.uFl.value[i], C = U.uFlC.value[i]; if (!i) { V.set(tip.x, tip.y + 0.25, tip.z, F.dim * fl); C.set(1.5, 0.66, 0.17); } else if (i === 1) { V.set(ti.x, ti.y, ti.z, C0.dim * 0.8); C.set(0.2, 0.6, 1.5); } else if (f) { V.set(f.x, f.y + 0.3 * f.s, f.z, 0.9 + 0.1 * Math.sin(T * 12 + i)); C.set(1.5, 0.68, 0.18); } else V.set(0, -60, 0, 0); }
-  emberT += dt * (vis.length * 2.6 + 9); while (emberT > 1) { emberT--; if (fx() < 9 / (vis.length * 2.6 + 9)) part(PK.ember, tip.x + fx.r(-0.06, 0.06), tip.y + 0.3, tip.z + fx.r(-0.06, 0.06), fx.r(-0.3, 0.3) - F.vx * 0.05, fx.r(0.8, 1.7), fx.r(-0.3, 0.3), fx.r(0.5, 1.2), 0.055, 2.8, 1.15, 0.22); else if (vis.length) { const f = vis[Math.floor(fx() * vis.length)][1]; part(PK.ember, f.x + fx.r(-0.1, 0.1) * f.s, f.y + 0.35 * f.s, f.z + fx.r(-0.1, 0.1) * f.s, fx.r(-0.25, 0.25), fx.r(0.6, 1.5), fx.r(-0.25, 0.25), fx.r(0.7, 1.7), 0.055, 2.6, 1.0, 0.18); } }
+  vis.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NF; i++) { const f = i > 1 ? vis[i - 2] && vis[i - 2][1] : null, V = U.uFl.value[i], C = U.uFlC.value[i]; if (!i) { V.set(tip.x, tip.y + 0.25, tip.z, F.dim * fl); C.set(1.5, 0.66, 0.17); } else if (i === 1) { V.set(ti.x, ti.y, ti.z, C0.dim * 0.8); C.set(0.2, 0.6, 1.5); } else if (f) { V.set(f.x, f.y + 0.3 * f.s, f.z, 0.9 + 0.1 * Math.sin(T * 12 + i)); C.set(f.col === 3 ? 0.95 : 1.5, f.col === 3 ? 0.38 : 0.68, f.col === 3 ? 1.5 : 0.18); } else V.set(0, -60, 0, 0); }
+  emberT += dt * (vis.length * 2.6 + 9); while (emberT > 1) { emberT--; if (fx() < 9 / (vis.length * 2.6 + 9)) part(PK.ember, tip.x + fx.r(-0.06, 0.06), tip.y + 0.3, tip.z + fx.r(-0.06, 0.06), fx.r(-0.3, 0.3) - F.vx * 0.05, fx.r(0.8, 1.7), fx.r(-0.3, 0.3), fx.r(0.5, 1.2), 0.055, 2.8, 1.15, 0.22); else if (vis.length) { const f = vis[Math.floor(fx() * vis.length)][1]; const ec = f.col === 3 ? [1.7, 0.65, 2.8] : [2.6, 1.0, 0.18]; part(PK.ember, f.x + fx.r(-0.1, 0.1) * f.s, f.y + 0.35 * f.s, f.z + fx.r(-0.1, 0.1) * f.s, fx.r(-0.25, 0.25), fx.r(0.6, 1.5), fx.r(-0.25, 0.25), fx.r(0.7, 1.7), 0.055, ...ec); } }
   if (up(C0) && fx() < dt * 9) part(PK.dust, ti.x + fx.r(-0.15, 0.15), ti.y + fx.r(-0.1, 0.1), ti.z + fx.r(-0.15, 0.15), fx.r(-0.1, 0.1), -0.35, fx.r(-0.1, 0.1), 1.1, 0.05, 0.6, 1.3, 2.4); dustT += dt * 22; while (dustT > 1) { dustT--; dust(); } stepParticles(dt); partU.uTexel.value = view.lh / view.h;
   for (const A of arcs) if (A.m.visible) { A.t += dt; const p = A.t / A.d; if (p >= 1) A.m.visible = false; else A.m.material.uniforms.p.value = p; }
   markN = 0; for (const s of stains) { s.t += dt; mark(1, s.x, s.z, s.s * Math.min(1, 0.5 + s.t * 4), s.k, clamp((24 - s.t) / 3, 0, 1) * 0.62, s.k); } for (let i = stains.length - 1; i >= 0; i--) if (stains[i].t > 24) stains.splice(i, 1);
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = r.t / 0.4; if (k >= 1) { rings.splice(i, 1); continue; } mark(4, r.x, r.z, r.r * (0.35 + 0.65 * Math.sqrt(k)), 0, (1 - k) * 0.9, r.col ?? (r.ice ? 1 : 0)); }
+  if (L.hub && L.portals) L.portals.forEach((P, i) => mark(4, P.x, P.z + 0.15, 0.78 + Math.sin(T * 3 + i * 2) * 0.06, 0, 0.58, P.id === 'b3f' ? 0 : 2));
   for (const q of party) { mark(0, q.x, q.z, 0.52, 0, 0.62); if (q.state === 'down') mark(4, q.x, q.z, 0.75, 0, 0.35 + 0.6 * q.rev, q.id); } if (Game.mode === 'player' && up(h)) mark(4, h.x, h.z, 0.52, 0, 0.5, h.id); for (const m of mons) { if (dist(m, h) > 22) continue; mark(0, m.x, m.z, m.r * 1.55 * (1 - Math.min(0.4, m.air * 0.25)), 0, 0.6 * (1 - Math.min(0.5, m.air * 0.2))); const Z = m.zone; if (Z) { if (Z.type === 'c') mark(2, Z.x, Z.z, Z.r, 0, clamp(Z.k, 0, 1)); else mark(3, Z.x, Z.z, Z.len, Z.a, clamp(Z.k, 0, 1), 0, Z.w); } }
   for (const b of L.breaks) if (b.alive && markN < NM - 4 && dist(b, h) < 16) mark(0, b.x, b.z, 0.6, 0, 0.5); markGeo.instanceCount = markN; mkA.needsUpdate = mkB.needsUpdate = true;
   postMat.uniforms.uHurt.value = Game.hurt; postMat.uniforms.uFade.value = 1 - Game.fade;
@@ -6251,17 +6427,17 @@ function frame(now) {
   // slower devices get a smaller picture and a torch shadow every other frame
   ms = lerp(ms, Math.min(raw * 1000, 100), 0.05); if (raw < 0.25 && Game.real > 3) { if (ms > 22) slowT += raw; else slowT = Math.max(0, slowT - raw); if (slowT > 2 && tier < 3) { tier++; slowT = 0; view.scale = [1, 0.85, 0.72, 0.6][tier]; renderer.shadowMap.autoUpdate = tier < 2; resize(); } }
   if (tier >= 2) renderer.shadowMap.needsUpdate = (fcount & 1) === 0; fcount++;
-  render(); const T = In.touch; T.key = T.on ? [T.x | 0, T.y | 0].join() : ''; Hud.draw(T.on ? T : null);
+  render(); const T = In.touch; T.key = T.on ? [T.x | 0, T.y | 0].join() : ''; Hud.draw(T.on ? T : null); syncUi();
 }
 let fcount = 0;
 
 // ---- for tests: read the state, drive the game
 window.__game = {
-  state() { const h = lead; return { party: party.map(q => ({ kind: q.kind, x: +q.x.toFixed(3), z: +q.z.toFixed(3), hp: q.hp, maxHp: q.maxHp, state: q.state, goal: bots[q.id].name(), lead: q === lead, falls: q.falls })), melts: Game.melts || 0, mode: Game.mode, phase: Game.phase, depth: Game.depth, gold: Game.gold, slain: Game.slain, goal: Bot.name(), hero: { x: +h.x.toFixed(3), z: +h.z.toFixed(3), hp: h.hp, maxHp: h.maxHp, state: h.state, combo: h.combo, potions: h.potions, key: h.key, facing: +h.a.toFixed(2), upgrades: { ...h.lv } }, monsters: mons.filter(m => !m.dead).map(m => ({ kind: m.kind, x: +m.x.toFixed(2), z: +m.z.toFixed(2), hp: +m.hp.toFixed(1), state: m.state, awake: m.awake })), theme: L.th.name, rooms: L.rooms.length, visited: L.visited.size, runs: Game.runs, bought: Game.bought || 0, watchdog: bots[0].dogs + bots[1].dogs, time: +Game.t.toFixed(2), seed: Game.seed, tier, frameMs: +ms.toFixed(1), sound: Snd.on }; },
+  state() { const h = lead; return { party: party.map(q => ({ kind: q.kind, x: +q.x.toFixed(3), z: +q.z.toFixed(3), hp: q.hp, maxHp: q.maxHp, state: q.state, goal: bots[q.id].name(), lead: q === lead, falls: q.falls })), melts: Game.melts || 0, mode: Game.mode, phase: Game.phase, hub: !!Game.hub, dungeon: Game.dungeon, maxDepth: Game.maxDepth, depth: Game.depth, gold: Game.gold, slain: Game.slain, goal: Bot.name(), hero: { x: +h.x.toFixed(3), z: +h.z.toFixed(3), hp: h.hp, maxHp: h.maxHp, state: h.state, combo: h.combo, potions: h.potions, key: h.key, facing: +h.a.toFixed(2), upgrades: { ...h.lv } }, monsters: mons.filter(m => !m.dead).map(m => ({ kind: m.kind, x: +m.x.toFixed(2), z: +m.z.toFixed(2), hp: +m.hp.toFixed(1), state: m.state, awake: m.awake })), theme: L.th.name, rooms: L.rooms.length, visited: L.visited.size, runs: Game.runs, bought: Game.bought || 0, watchdog: bots[0].dogs + bots[1].dogs, time: +Game.t.toFixed(2), seed: Game.seed, tier, frameMs: +ms.toFixed(1), sound: Snd.on }; },
   act(name, a = {}) {
     switch (name) {
       case 'step': { const n = Math.round((a.seconds || 1) * 60); for (let i = 0; i < n; i++) { Game.real += STEP; if (Game.stop > 0) Game.stop -= STEP; else tick(STEP); if (a.fx !== false && i % 2 === 0) frameFx(STEP * 2); } break; }
-      case 'newRun': startRun(a.seed ?? 1); break; case 'depth': enterDepth(a.depth || Game.depth + 1); break; case 'gold': Game.gold += a.amount ?? 100; break; case 'hp': party.forEach(q => { q.hp = a.hp ?? q.maxHp; }); break; case 'god': Game.god = a.on !== false; break;
+      case 'newRun': startRun(a.seed ?? 1, a.dungeon ?? null); break; case 'hub': returnToHub(); break; case 'dungeon': chooseDungeon(a.id || 'endless'); break; case 'depth': enterDepth(a.depth || Game.depth + 1); break; case 'gold': Game.gold += a.amount ?? 100; break; case 'hp': party.forEach(q => { q.hp = a.hp ?? q.maxHp; }); break; case 'god': Game.god = a.on !== false; break;
       case 'key': hero.key = true; break; case 'hurt': { const q = a.who === undefined ? lead : party[a.who]; q.inv = 0; as(q, () => hurtHero(a.amount ?? 1, q.x + 1, q.z)); break; } case 'swap': swap(); break; case 'spawn': { const m = spawn(a.kind || 'skel', hero.x + (a.dx ?? 2), hero.z + (a.dz ?? 0), 0); m.awake = true; break; } case 'clear': mons.forEach(m => m.rig.free()); mons = []; ebolts = []; break;
       case 'teleport': lead.x = a.x; lead.z = a.z; collide(lead); { const o = mate(lead); o.x = a.x + 0.8; o.z = a.z; settle(o); } break; case 'takeover': takeOver(); break; case 'release': Game.mode = 'attract'; In.ext = null; Bot.newLevel(); break; case 'input': takeOver(); In.ext = { sx: a.x || 0, sy: a.y || 0, attack: !!a.attack, dodge: !!a.dodge, potion: !!a.potion, once: true, until: Game.real + (a.seconds || 0.2) }; break;
       default: return { error: 'unknown action ' + name };
@@ -6272,7 +6448,8 @@ Object.defineProperty(window.__game, '_', { value: { get L() { return L; }, get 
 
 const qs = new URLSearchParams(location.search); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
 document.addEventListener('visibilitychange', () => { prev = 0; });
-startRun(+(qs.get('seed') || (Date.now() ^ Math.random() * 1e9) >>> 0)); if (qs.get('depth')) enterDepth(+qs.get('depth')); requestAnimationFrame(frame);
+const qd = qs.get('dungeon');
+startRun(+(qs.get('seed') || (Date.now() ^ Math.random() * 1e9) >>> 0), qd === 'b3f' || qd === 'endless' ? qd : null); if (qs.get('depth')) enterDepth(+qs.get('depth')); syncUi(); requestAnimationFrame(frame);
 
 })();
 </script>

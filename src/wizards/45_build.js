@@ -16,7 +16,7 @@ function buildWorld(L) {
     const solid = new Geo(), floor = new Geo(), shade = new Geo(); a.k = k;
     buildStone(L, a, k, owner, solid, floor, shade);
     for (const p of L.props) if (p.R === a.R) buildProp(L, p, solid, shade);
-    if (a.R === L.exit) buildStairs(L, solid);
+    if (a.R === L.exit) (L.portals || [L.stairs]).forEach(st => buildStairs(L, solid, st));
     if (solid.p.length) { const g = solid.build(); bakeVerts(L, g); const m = new THREE.Mesh(g, matSolid); m.receiveShadow = true; G.add(m); }
     if (floor.p.length) { const m = new THREE.Mesh(floor.build(), matFloor); m.receiveShadow = true; G.add(m); }
     if (shade.p.length) { const m = new THREE.Mesh(shade.build(), matProxy); m.castShadow = true; G.add(m); }
@@ -104,13 +104,14 @@ function buildProp(L, p, g, shade) {
 }
 const moonPanes = [];
 
-function buildStairs(L, g) {
-  const { x0, z0 } = L.stairs, S = L.th.stone, n = 7, D = 3 / n; let c;
+function buildStairs(L, g, st = L.stairs) {
+  const { x0, z0 } = st, S = L.th.stone, n = 7, D = 3 / n; let c;
+  const trim = st.id === 'b3f' ? [0.68, 0.52, 0.24] : st.id === 'endless' ? [0.46, 0.34, 0.68] : S;
   const X0 = x0 - 0.5, X1 = x0 + 1.5, Z1 = z0 + 2.5, Z0 = z0 - 0.5;
   for (let k = 0; k < n; k++) { const y = -(k + 1) * 0.3, z = Z1 - k * D; c = S.map(v => v * (1.0 - k * 0.105)); g.quad([X0, y, z], [X1, y, z], [X1, y, z - D], [X0, y, z - D], c); g.quad([X0, y - 0.3, z - D + 0.001], [X1, y - 0.3, z - D + 0.001], [X1, y, z - D + 0.001], [X0, y, z - D + 0.001], c.map(v => v * 0.6)); g.block(X0 + 0.04, y, z - D, X1 - 0.04, y + 0.025, z - 0.02, c.map(v => v * 1.15), 0.01); }
   for (let k = 0; k < 6; k++) { const z = Z0 + k * 0.5; c = S.map(v => v * 0.7 * (0.85 + fx() * 0.3)); g.quad([X0, -2.4, z + 0.5], [X0, -2.4, z], [X0, 0, z], [X0, 0, z + 0.5], c); }
   g.quad([X0, -2.4, Z0], [X1, -2.4, Z0], [X1, 0, Z0], [X0, 0, Z0], S.map(v => v * 0.35));
-  for (const [a, b, d, e] of [[X0 - 0.12, Z0, X0 + 0.06, Z1], [X1 - 0.06, Z0, X1 + 0.12, Z1]]) for (let k = 0; k < 6; k++) { const q = lerp(b, e, k / 6); g.block(a, 0, q + 0.01, d, 0.22 + fx() * 0.05, q + 0.49, S.map(v => v * (0.9 + fx() * 0.3)), 0.012); }
+  for (const [a, b, d, e] of [[X0 - 0.12, Z0, X0 + 0.06, Z1], [X1 - 0.06, Z0, X1 + 0.12, Z1]]) for (let k = 0; k < 6; k++) { const q = lerp(b, e, k / 6); g.block(a, 0, q + 0.01, d, 0.22 + fx() * 0.05, q + 0.49, trim.map(v => v * (0.9 + fx() * 0.3)), 0.012); }
 }
 
 // ---- light baking ------------------------------------------------------------------------------------------------------------

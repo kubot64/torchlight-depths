@@ -214,3 +214,40 @@ function populate(L, r) {
   });
   for (const C of L.corr) if (r.ch(0.88)) { const m = Math.round((C.s + C.e) / 2), kind = r.pick(['rat', 'bat', 'slime', 'mage']); for (let q = 0; q < (kind === 'rat' || kind === 'bat' ? 2 : 1); q++) L.spawns.push({ kind, x: C.hor ? m + q : C.k + q, z: C.hor ? C.k + q : m + q, room: C.i }); }
 }
+
+// entrance sanctuary: two side-by-side staircases leading to the 3-floor trial (left) and the endless abyss (right)
+function makeHub(seed) {
+  const r = RNG((seed ^ 0x4b1d2c3f) >>> 0), th = THEMES[0];
+  const L = { depth: 0, seed, th, ti: 0, boss: false, loop: 0, hub: true, rooms: [], corr: [], doors: [], lights: [], flames: [], chests: [], breaks: [], spikes: [], blades: [], spawns: [], props: [], puddles: [],
+    floor: new Uint8Array(GW * GH), block: new Uint8Array(GW * GH), room: new Int8Array(GW * GH).fill(-1), trap: new Uint8Array(GW * GH), hmap: new Float32Array(GW * GH), noPlace: new Uint8Array(GW * GH), hs: new Float32Array(GW * GH).fill(0.5) };
+  const id = (x, z) => z * GW + x; L.id = id;
+  const R = { i: 0, mx: 1, mz: 1, kind: 'hub', parent: null, x0: 22, z0: 22, x1: 33, z1: 32, cx: 27.5, cz: 27, dist: 0, ents: [], kids: 0 };
+  L.rooms.push(R); L.start = L.exit = R;
+  for (let z = R.z0; z <= R.z1; z++) for (let x = R.x0; x <= R.x1; x++) { L.floor[id(x, z)] = 1; L.room[id(x, z)] = 0; }
+  const F = (x, z) => x >= 0 && z >= 0 && x < GW && z < GH && L.floor[id(x, z)]; L.F = F;
+  for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) {
+    if (F(x, z)) continue; let near = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) near = near || F(x + a, z + b);
+    if (!near) continue;
+    const low = F(x - 1, z) || F(x, z - 1) || F(x - 1, z - 1) || F(x - 2, z - 2) || F(x - 2, z - 1) || F(x - 1, z - 2);
+    L.hmap[id(x, z)] = low ? H_LOW : H_WALL;
+  }
+  const prop = (kind, x, z, o = {}) => L.props.push({ kind, x, z, a: o.a ?? 0, s: o.s ?? 1, seed: r.i(0, 99999), R, ...o });
+  const light = (x, y, z, col, I, rad, o = {}) => L.lights.push({ x, y, z, col, I, rad, ...o });
+  // left stairs: 3-floor dungeon (warm gold/amber braziers); right stairs: endless dungeon (arcane violet braziers)
+  L.portals = [
+    { id: 'b3f', x0: 24, z0: R.z0, x: 24.5, z: R.z0 + 3, label: 'B3F' },
+    { id: 'endless', x0: 30, z0: R.z0, x: 30.5, z: R.z0 + 3, label: 'ENDLESS' },
+  ];
+  L.stairs = L.portals[0];
+  for (const S of L.portals) for (let z = 0; z < 3; z++) for (let x = 0; x < 2; x++) { const i = id(S.x0 + x, S.z0 + z); L.block[i] = 2; L.floor[i] = 1; L.hs[i] = 0.5; L.noPlace[i] = 1; }
+  const braz = (x, z, col, lcol) => { const i = id(x, z); L.block[i] = 1; L.hmap[i] = 0.7; L.hs[i] = 0.36; prop('brazier', x, z); L.flames.push({ x, y: 1.0, z, s: 1.38, col }); light(x, 1.35, z, lcol, 2.7, 7.8, { fire: 1 }); };
+  braz(23, 23, 0, [1.0, 0.56, 0.16]); braz(26, 23, 0, [1.0, 0.56, 0.16]);
+  braz(29, 23, 3, [0.64, 0.3, 1.0]); braz(32, 23, 3, [0.64, 0.3, 1.0]);
+  for (const x of [24.5, 27.5, 30.5]) prop('banner', x, R.z0 - 0.5, { north: true });
+  for (const z of [25, 29]) { prop('sconce', R.x0 - 0.5, z, { north: false }); L.flames.push({ x: R.x0 - 0.16, y: 1.92, z, s: 1, col: 0 }); light(R.x0 + 0.02, 1.95, z, th.fire, 2.3, 7.5, { fire: 1 }); }
+  L.shrine = { x: 27.5, z: 28, peds: [] };
+  prop('rune', 27.5, 28); light(27.5, 1.5, 28, [0.32, 0.55, 0.95], 1.5, 6.2);
+  prop('moon', 27.5, 28, { floor: 1 });
+  L.puddles.push({ x: 24.5, z: 26.2, r: 0.9 }, { x: 30.5, z: 26.2, r: 0.9 });
+  return L;
+}

@@ -121,11 +121,20 @@ function enterDepth(d) {
 
 // ---------------------------------------------------------------- the hero: same rules for the player and for the self-play
 // casting: two quick bolts, then a big one. fire bursts, ice pierces and slows; the big ones burn an area or freeze it
-const ATK = [{ d: 0.42, hit: 0.13, end: 0.25 }, { d: 0.42, hit: 0.13, end: 0.25 }, { d: 0.66, hit: 0.28, end: 0.42 }], RANGE = 6.6;
+const ATK = [{ d: 0.42, hit: 0.13, end: 0.25 }, { d: 0.42, hit: 0.13, end: 0.25 }, { d: 0.66, hit: 0.28, end: 0.42 }], RANGE = 7.2;
 const magic = () => 1 + Share.lv.sword * 0.4;
-function aimAt(mx, mz) { // light aim help: the nearest foe in sight, roughly in the wanted direction
-  let a = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : hero.a, best = null, bs = 99; for (const m of mons) { if (m.dead || m.rise > 0) continue; const d = dist(m, hero) - m.r; if (d > RANGE + 0.6) continue; const k = Math.abs(angDiff(a, Math.atan2(m.x - hero.x, m.z - hero.z))); if (k > (d < 1.4 ? 2 : 0.85)) continue; const s = d * 0.5 + k * 3; if (s < bs && clearLine(hero.x, hero.z, m.x, m.z, 0.05, false)) { bs = s; best = m; } } if (!best) return a;
-  const t = dist(best, hero) / 11 * 0.8; return Math.atan2(best.x + best.vx * t - hero.x, best.z + best.vz * t - hero.z);
+function aimAt(mx, mz) { // light aim help: prefer foes in the wanted direction, else fall back to the nearest foe in sight (lets players kite backwards)
+  let a = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : hero.a, best = null, bs = 99, any = null, as0 = 99;
+  for (const m of mons) {
+    if (m.dead || m.rise > 0) continue;
+    const d = dist(m, hero) - m.r; if (d > RANGE + 0.6) continue;
+    if (!clearLine(hero.x, hero.z, m.x, m.z, 0.05, false)) continue;
+    if (d < as0) { as0 = d; any = m; }
+    const k = Math.abs(angDiff(a, Math.atan2(m.x - hero.x, m.z - hero.z))); if (k > (d < 1.4 ? 2 : 0.95)) continue;
+    const s = d * 0.5 + k * 3; if (s < bs) { bs = s; best = m; }
+  }
+  const t0 = best || any; if (!t0) return a;
+  const t = dist(t0, hero) / 11 * 0.8; return Math.atan2(t0.x + t0.vx * t - hero.x, t0.z + t0.vz * t - hero.z);
 }
 function startAttack(n, I) { hero.state = 'attack'; hero.combo = n; hero.t = 0; hero.buf = 0; hero.aim = aimAt(I.mx, I.mz); hero.cast = false; if (n === 2) snd('charge', 0.7, hero); }
 function castSpell() {

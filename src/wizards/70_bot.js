@@ -2,20 +2,20 @@
 // each wizard has one of these. the one in front leads the way, the other keeps close and fights on its own
 const makeBot = n => ({
   n, reset() { this.r = RNG(Game.seed ^ 0x9e3779b9 ^ n * 7717); this.bad = new Map(); this.newLevel(); this.coin = 0; this.dogs = 0; },
-  newLevel() { this.goal = null; this.path = null; this.pt = 0; this.progT = 0; this.nudge = 0; this.target = null; this.back = 0; this.remain = 1e9; this.gt = 0; this.bad && this.bad.clear(); this.circ = 0; this.hold = 0; this.wait = 0; this.side = n ? 1 : -1; },
+  newLevel() { this.goal = null; this.path = null; this.pt = 0; this.progT = 0; this.nudge = 0; this.target = null; this.back = 0; this.kite = 0; this.remain = 1e9; this.gt = 0; this.bad && this.bad.clear(); this.circ = 0; this.hold = 0; this.wait = 0; this.side = n ? 1 : -1; },
   progress() { this.progT = 0; },
   isBad(k) { const t = this.bad.get(k); return t && t > Game.t; },
   name() { const h = party[n]; return h.state === 'dead' || h.state === 'down' ? h.state : this.fighting ? 'fight ' + this.fighting : this.helping ? 'help' : h !== lead ? 'follow' : this.goal ? this.goal.key : 'think'; },
 
   think(dt) {
-    const I = { mx: 0, mz: 0, attack: false, dodge: false, potion: false }, h = hero, o = mate(h), front = h === lead; this.pt -= dt; this.gt -= dt; this.back -= dt; this.nudge -= dt; this.fighting = ''; this.helping = false;
+    const I = { mx: 0, mz: 0, attack: false, dodge: false, potion: false }, h = hero, o = mate(h), front = h === lead; this.pt -= dt; this.gt -= dt; this.back -= dt; this.kite -= dt; this.nudge -= dt; this.fighting = ''; this.helping = false;
     if (!up(h) || h.state === 'stairs') return I;
     if (front) { const ri = L.room[cellOf(h.x, h.z)]; if (ri >= 0 && ri < 100 && !L.visited.has(ri)) { const R = L.rooms[ri]; if (h.x > R.x0 + 0.6 && h.x < R.x1 - 0.6 && h.z > R.z0 + 0.6 && h.z < R.z1 - 0.6) { L.visited.add(ri); this.progress(); } } }
     // watchdog: six seconds without progress, then a different goal
     this.progT += dt; if (!front && Game.mode === 'player' && dist(h, o) < 3) this.progT = 0; if (this.progT > 6) { this.progT = 0; this.dogs++; if (this.goal) this.bad.set(this.goal.key, Game.t + 10); if (this.target) this.bad.set(this.target, Game.t + 5); this.goal = null; this.path = null; this.target = null; this.nudge = 0.45; this.na = this.r.r(0, TAU); }
     if (this.nudge > 0) { I.mx = Math.sin(this.na); I.mz = Math.cos(this.na); return I; }
     if (this.avoid(I)) return I;
-    const gap = dist(h, o), foes = mons.filter(m => !m.dead && m.awake && !(m.rise > 0.3) && !this.isBad(m) && dist(m, h) < 9), close = foes.filter(m => dist(m, h) < 1.7 + m.r && !(m.frz > 0.3)).length, hurt = q => up(q) && q.hp <= Math.max(3, q.maxHp * 0.42), low = hurt(h) || hurt(o) && gap < 9;
+    const gap = dist(h, o), foes = mons.filter(m => !m.dead && m.awake && !(m.rise > 0.3) && !this.isBad(m) && dist(m, h) < 9.5), close = foes.filter(m => dist(m, h) < 1.7 + m.r && !(m.frz > 0.3)).length, hurt = q => up(q) && q.hp <= Math.max(3, q.maxHp * 0.42), low = hurt(h) || hurt(o) && gap < 9;
     if (low && h.potions > 0 && h.state === 'move' && o.state !== 'drink' && (!close || h.hp <= 2 || this.r.ch(0.08))) { I.potion = true; return I; }
     // a fallen friend comes first, once nothing bites
     if (o.state === 'down' && Game.phase === 'play') { const risk = foes.filter(m => !(m.frz > 0) && dist(m, o) < 2.8 || dist(m, h) < 2.4).length; if (!risk || o.rev > 0.5) { this.helping = true; if (gap < 1.0 || this.walk(I, o.x, o.z, 1.0) === true) { I.mx = I.mz = 0; this.progress(); } return I; } }
@@ -35,8 +35,20 @@ const makeBot = n => ({
     const bx = o.x - Math.sin(o.a) * 1.5 + Math.cos(o.a) * 0.6 * this.side, bz = o.z - Math.cos(o.a) * 1.5 - Math.sin(o.a) * 0.6 * this.side; if (gap < 5 && !blockedCell(cellOf(bx, bz)) && clearLine(h.x, h.z, bx, bz, 0.31, true, true)) this.dir(I, bx, bz); else if (this.walk(I, o.x, o.z, 1.5) === null) this.path = null;
   },
 
-  // the best direction to get away: free ground, far from every foe, no traps
-  escape(foes, bias = null) { let best = 0, bs = -1e9; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, sx = Math.sin(a), cz = Math.cos(a); let len = 0; while (len < 2.7 && clearLine(hero.x, hero.z, hero.x + sx * (len + 0.45), hero.z + cz * (len + 0.45), 0.31, true, true)) len += 0.45; let s = Math.min(len, 2.7) * 1.3; const x = hero.x + sx * len, z = hero.z + cz * len; for (const m of foes) s += Math.min(3, Math.hypot(x - m.x, z - m.z) - m.r) * 0.55; for (const m of mons) if (m.zone && inZone(m.zone, x, z, 0.2)) s -= 6; if (bias !== null) s -= Math.abs(angDiff(a, bias)) * 0.8; s += this.r() * 0.35; if (s > bs) { bs = s; best = a; } } return best; },
+  // the best direction to get away: open room space, far from every foe, no traps, stay roughly with partner
+  escape(foes, bias = null) {
+    const h = hero, o = mate(h), og = up(o) ? dist(h, o) : 0; let best = 0, bs = -1e9;
+    for (let k = 0; k < 12; k++) {
+      const a = k / 12 * TAU, sx = Math.sin(a), cz = Math.cos(a); let len = 0;
+      while (len < 3.6 && clearLine(h.x, h.z, h.x + sx * (len + 0.45), h.z + cz * (len + 0.45), 0.31, true, true)) len += 0.45;
+      let s = Math.min(len, 3.6) * 1.15; const x = h.x + sx * Math.min(len, 2.7), z = h.z + cz * Math.min(len, 2.7);
+      for (const m of foes) s += Math.min(4.5, Math.hypot(x - m.x, z - m.z) - m.r) * 0.95;
+      for (const m of mons) if (m.zone && inZone(m.zone, x, z, 0.2)) s -= 6;
+      if (og > 5.5) s -= Math.hypot(x - o.x, z - o.z) * 0.22;
+      if (bias !== null) s -= Math.abs(angDiff(a, bias)) * 0.8;
+      s += this.r() * 0.25; if (s > bs) { bs = s; best = a; }
+    } return best;
+  },
   // read the wind-ups: step out, roll through, or strike first
   avoid(I) {
     const h = hero, pk = 'p' + this.n, can = h.state === 'move' || h.state === 'attack' && h.t > ATK[h.combo].end;
@@ -59,18 +71,40 @@ const makeBot = n => ({
     }
     return false;
   },
-  aim(I, m) { const d = dist(m, hero) || 1; I.mx = (m.x - hero.x) / d; I.mz = (m.z - hero.z) / d; },
-  // keep a spell's distance, cast in sight, back away from anything close. fire goes for what ice has frozen
+  // tiny directional nudge (just above 0.2 for aimAt) so firing never walks forward into melee
+  aim(I, m) { const d = dist(m, hero) || 1; I.mx = (m.x - hero.x) / d * 0.24; I.mz = (m.z - hero.z) / d * 0.24; },
+  // keep a spell's distance, cast from range, backpedal and kite away whenever enemies close in. fire goes for what ice has frozen
   fight(I, dt, foes, o) {
     const h = hero, fire = h.kind === 'fire'; let best = null, bs = 1e9;
-    for (const m of foes) { const d = dist(m, h), see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, true); if (!see && d > 6) continue; let s = d + (see ? 0 : 4) - (m === this.target ? 0.9 : 0) + (m.guard && m.tgt === h ? 0.9 : 0) + (m.boss ? 0.5 : 0) - (m.tgt === o && dist(m, o) < 2 ? 0.8 : 0) - (see && m.kind === 'mage' ? 0.7 : 0) - (!fire && m.kind === 'golem' && !(m.frz > 0) ? 0.9 : 0); if (m.frz > 0.25) s += fire ? -4 : 3.5; if (s < bs) { bs = s; best = m; } }
+    for (const m of foes) { const d = dist(m, h), see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, true); if (!see && d > 6.5) continue; let s = d + (see ? 0 : 4) - (m === this.target ? 0.9 : 0) + (m.guard && m.tgt === h ? 0.9 : 0) + (m.boss ? 0.5 : 0) - (m.tgt === o && dist(m, o) < 2.2 ? 0.8 : 0) - (see && m.kind === 'mage' ? 0.7 : 0) - (!fire && m.kind === 'golem' && !(m.frz > 0) ? 0.9 : 0); if (m.frz > 0.25) s += fire ? -4 : 3.5; if (s < bs) { bs = s; best = m; } }
     if (!best) return false; const m = this.target = best, d = dist(m, h) - m.r, see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, true); this.fighting = m.kind;
-    const threat = foes.filter(q => !(q.frz > 0.3) && dist(q, h) < 1.5 + q.r), keep = m.boss ? 3.6 : m.kind === 'golem' ? 3.2 : 2.7;
-    if (h.state === 'attack') { if (see && d < RANGE) { this.aim(I, m); if (h.t > ATK[h.combo].hit && this.back <= 0) { if (threat.length && this.r.ch(0.12) && h.combo !== 1) { this.back = this.r.r(0.35, 0.7); this.ba = this.escape(foes); } else I.attack = true; } } return true; }
-    if (this.back > 0) { const a = this.ba; if (!clearLine(h.x, h.z, h.x + Math.sin(a) * 0.5, h.z + Math.cos(a) * 0.5, 0.29, true, true)) { this.ba = this.escape(foes); } I.mx = Math.sin(this.ba); I.mz = Math.cos(this.ba); return true; }
-    if (threat.length >= 2 && h.rollCd <= 0 && this.r.ch(0.07)) { const a = this.escape(foes); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; return true; }
-    if (threat.length && this.r.ch(0.05)) { this.back = this.r.r(0.3, 0.6); this.ba = this.escape(foes); return true; }
-    if (see && d < RANGE - 0.8 && !(m.air > 1.2)) { if (this.r.ch(0.012)) { this.back = this.r.r(0.25, 0.5); const a = Math.atan2(m.x - h.x, m.z - h.z) + this.side * R90; this.side *= -1; this.ba = a; } this.aim(I, m); I.attack = true; return true; }
+    const safeOf = q => (q.boss ? 4.4 : q.kind === 'golem' ? 4.0 : q.kind === 'mage' ? 2.8 : 3.4) + q.r;
+    const near = foes.filter(q => !(q.frz > 0.3) && dist(q, h) < safeOf(q));
+    const danger = foes.filter(q => !(q.frz > 0.3) && dist(q, h) < 2.1 + q.r);
+    const keep = m.boss ? 5.2 : m.kind === 'golem' ? 4.8 : 4.5;
+    if (h.state === 'attack') {
+      const A = ATK[h.combo];
+      if (danger.length && h.t > A.end && h.rollCd <= 0) { const a = this.escape(foes); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; this.back = 0.45; this.ba = a; return true; }
+      if (see && d < RANGE && h.t > A.hit && h.t >= A.end - 0.04) {
+        if (danger.length && h.combo !== 1) { this.back = this.r.r(0.45, 0.72); this.ba = this.escape(foes); I.mx = Math.sin(this.ba); I.mz = Math.cos(this.ba); return true; }
+        this.aim(I, m); I.attack = true; return true;
+      }
+      // while casting, backpedal away from close enemies instead of walking forward into them
+      if (near.length) { const a = this.escape(near); I.mx = Math.sin(a); I.mz = Math.cos(a); }
+      return true;
+    }
+    if (danger.length && h.rollCd <= 0) { const a = this.escape(foes); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; this.back = 0.42; this.ba = a; this.kite = 0.9; return true; }
+    if (this.back > 0) {
+      const a = this.ba; if (!clearLine(h.x, h.z, h.x + Math.sin(a) * 0.55, h.z + Math.cos(a) * 0.55, 0.29, true, true)) this.ba = this.escape(foes);
+      if (!danger.length && !near.length && see && d < RANGE - 0.5) { this.back = 0; this.aim(I, m); I.attack = true; return true; }
+      I.mx = Math.sin(this.ba); I.mz = Math.cos(this.ba); return true;
+    }
+    if (danger.length) { this.back = this.r.r(0.42, 0.68); this.ba = this.escape(foes); this.kite = 0.85; I.mx = Math.sin(this.ba); I.mz = Math.cos(this.ba); return true; }
+    if (near.length && this.kite <= 0) { this.back = this.r.r(0.4, 0.65); this.ba = this.escape(foes); this.kite = 1.15; I.mx = Math.sin(this.ba); I.mz = Math.cos(this.ba); return true; }
+    if (see && d < RANGE - 0.35 && !(m.air > 1.2)) {
+      if (this.r.ch(0.015)) { this.back = this.r.r(0.25, 0.45); const a = Math.atan2(m.x - h.x, m.z - h.z) + this.side * R90; this.side *= -1; this.ba = a; }
+      this.aim(I, m); I.attack = true; return true;
+    }
     return this.walk(I, m.x, m.z, m.r + keep) !== null;
   },
   dir(I, x, z) { const d = Math.hypot(x - hero.x, z - hero.z) || 1, k = Math.min(1, d * 4); I.mx = (x - hero.x) / d * k; I.mz = (z - hero.z) / d * k; },
@@ -102,7 +136,7 @@ const makeBot = n => ({
     let q = near(items.filter(i => (i.kind === 'key' || i.kind === 'potion' && h.potions < 3) && ok(tag(i))), 11); if (q) return this.set(tag(q), q.x, q.z, q.still ? 1.05 : 0.2, { item: q });
     q = near(items.filter(i => i.kind === 'coin' && i.t > 1 && ok(tag(i))), 6); if (q) return this.set(tag(q), q.x, q.z, 0.3, { item: q });
     if (old && old.data && (old.data.m || old.data.c || old.data.b)) return;
-    q = near(mons.filter(m => !m.dead && !m.awake && (m.room === here || dist(m, h) < 6) && ok(tag(m))), 14); if (q) return this.set(tag(q), q.x, q.z, 0.9, { m: q });
+    q = near(mons.filter(m => !m.dead && !m.awake && (m.room === here || dist(m, h) < 6) && ok(tag(m))), 14); if (q) return this.set(tag(q), q.x, q.z, 1.2, { m: q });
     q = near(L.chests.filter(c => !c.opened && (c.room === here || L.visited.has(c.room)) && ok(tag(c))), h.key ? 14 : 24); if (q) return this.set(tag(q), q.ax, q.az, 0.25, { c: q });
     if (L.breaks.length) { q = near(L.breaks.filter(b => b.alive && ok(tag(b)) && (b.want ??= r.ch(0.45))), 4.5); if (q) { const P = reach(q.x, q.z); if (P && P.length < 9) return this.set(tag(q), q.x, q.z, 1.9, { b: q }); q.want = false; } }
     const key = items.find(i => i.kind === 'key'); if (key && (L.visited.has(L.key.i) || L.visited.size >= L.rooms.length - 1) && ok(tag(key))) return this.set(tag(key), key.x, key.z, 1.05, { item: key });

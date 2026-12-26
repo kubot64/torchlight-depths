@@ -58,6 +58,8 @@ const Snd = (() => {
     charge: v => tone('triangle', 240, 620, 0.26, 0.06 * v),
     clank: v => { for (const f of [1870, 2790, 3620]) tone('triangle', f, f * 0.97, 0.22, 0.09 * v); hiss('highpass', 3500, 3000, 1, 0.05, 0.2 * v); },
     squeal: v => { tone('sawtooth', 1500 + Math.random() * 500, 2300, 0.07, 0.05 * v); tone('sawtooth', 2300, 900, 0.14, 0.06 * v, 0.07); },
+    bat: v => { tone('sawtooth', 2500 + Math.random() * 600, 1500, 0.08, 0.045 * v); tone('triangle', 3200, 1900, 0.1, 0.04 * v, 0.05); hiss('bandpass', 900, 420, 1.4, 0.12, 0.08 * v); },
+    hex: v => { tone('sawtooth', 340, 145, 0.26, 0.08 * v); tone('triangle', 680, 310, 0.24, 0.06 * v, 0.02); tone('sine', 1020, 480, 0.2, 0.04 * v, 0.04); hiss('bandpass', 1400, 520, 2.2, 0.24, 0.12 * v); },
     slime: v => { tone('sine', 170, 420, 0.1, 0.24 * v); tone('sine', 380, 90, 0.18, 0.24 * v, 0.08); hiss('lowpass', 900, 200, 3, 0.16, 0.14 * v); },
     hop: v => tone('sine', 120, 230, 0.12, 0.1 * v),
     windup: v => tone('triangle', 260, 520, 0.24, 0.07 * v),

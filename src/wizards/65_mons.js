@@ -1,12 +1,14 @@
 // ================================================================ monsters
 const MK = {
   rat: { def: ratDef, r: 0.27, hp: 1, glow: [1.5, 0.14, 0.05], rim: 0.7, dmg: 1 }, skel: { def: skDef, r: 0.3, hp: 3.4, glow: [0.35, 1.0, 1.35], rim: 0.45, dmg: 2 }, slime: { def: slDef, r: 0.42, hp: 2.2, glow: [0.75, 1.5, 0.55], rim: 1.0, dmg: 1 },
-  warden: { def: wardenDef, r: 0.72, hp: 24, glow: [1.6, 0.35, 0.1], rim: 0.6, dmg: 3, boss: 1, scale: 1.95 }, ooze: { def: oozeDef, r: 0.95, hp: 25, glow: [1.2, 1.4, 0.3], rim: 1.0, dmg: 3, boss: 1, scale: 2.5 },
+  bat: { def: batDef, r: 0.3, hp: 1.5, glow: [1.7, 0.5, 0.18], rim: 0.85, dmg: 1, fly: 1 }, mage: { def: mageDef, r: 0.32, hp: 2.5, glow: [1.2, 0.42, 2.1], rim: 0.78, dmg: 2 }, golem: { def: golemDef, r: 0.48, hp: 5.2, glow: [1.9, 0.78, 0.16], rim: 0.58, dmg: 2, scale: 1.18 },
+  warden: { def: wardenDef, r: 0.72, hp: 24, glow: [1.6, 0.35, 0.1], rim: 0.6, dmg: 3, boss: 1, scale: 1.95 }, ooze: { def: oozeDef, r: 0.95, hp: 25, glow: [1.2, 1.4, 0.3], rim: 1.0, dmg: 3, boss: 1, scale: 2.5 }, lich: { def: lichDef, r: 0.72, hp: 23, glow: [1.15, 0.42, 2.2], rim: 0.85, dmg: 3, boss: 1, scale: 1.85 },
 };
+const BOSS_NAME = { warden: 'THE WARDEN', ooze: 'OOZE LORD', lich: 'LICH LORD' };
 function spawn(kind, x, z, room, size = 1) {
   const K = MK[kind], d = Game.depth, rig = makeRig(K.def, dynMat({ rim: K.rim, glow: K.glow })); scene.add(rig.mesh);
   const s = (K.scale || 1) * size * (K.boss ? 1 : fx.r(0.94, 1.08)), hpK = K.boss ? 1.7 + (d - 3) * 0.24 : 1.6 + (d - 1) * 0.6;
-  const m = { kind, x, z, y: 0, vx: 0, vz: 0, kx: 0, kz: 0, a: rnd.r(0, TAU), r: K.r * (kind === 'slime' ? 0.4 + 0.6 * size : 1), size, scale: s, hp: K.hp * hpK * (kind === 'slime' ? (size > 0.75 ? 1 : 0.42) : 1), state: 'idle', t: rnd.r(0, 2), cd: rnd.r(0.2, 1), ph: rnd.r(0, 6), room, awake: false, flash: 0, rig, boss: !!K.boss, dmg: K.dmg + (K.boss ? Math.floor(d / 4) : Math.floor(d / 2)), side: rnd.ch(0.5) ? 1 : -1, path: null, pathT: 0, rise: 0, blockT: 0, amt: 0, spd: 0, air: 0, sq: 0, wx: x, wz: z, guard: false, phase: 0 };
+  const m = { kind, x, z, y: 0, vx: 0, vz: 0, kx: 0, kz: 0, a: rnd.r(0, TAU), r: K.r * (kind === 'slime' ? 0.4 + 0.6 * size : 1), size, scale: s, hp: K.hp * hpK * (kind === 'slime' ? (size > 0.75 ? 1 : 0.42) : 1), state: 'idle', t: rnd.r(0, 2), cd: rnd.r(0.2, 1), ph: rnd.r(0, 6), room, awake: false, flash: 0, rig, boss: !!K.boss, dmg: K.dmg + (K.boss ? Math.floor(d / 4) : Math.floor(d / 2)), side: rnd.ch(0.5) ? 1 : -1, path: null, pathT: 0, rise: 0, blockT: 0, amt: 0, spd: 0, air: K.fly ? 0.78 : 0, sq: 0, wx: x, wz: z, guard: false, phase: 0 };
   m.maxHp = m.hp; rig.mesh.scale.setScalar(s); rig.mesh.boundingSphere.radius = 2.6; settle(m); mons.push(m); return m;
 }
 // never start inside a crate or a wall: move to the nearest open cell first
@@ -45,6 +47,17 @@ const AI = {
       case 'flee': flee(m, dt, 4.6 * K); if (m.t > m.fleeT) { m.state = 'chase'; m.scared = 0; } break;
     }
   },
+  bat(m, dt, d) {
+    const K = 1 + Game.depth * 0.02;
+    switch (m.state) {
+      case 'chase': { m.air = damp(m.air, 0.78, 7, dt); const los = clearLine(m.x, m.z, hero.x, hero.z, 0.2, false); if (d > 4.4 || !los) { chase(m, dt, 3.8 * K); break; }
+        const a = Math.atan2(m.x - hero.x, m.z - hero.z) + m.side * 0.85, tx = hero.x + Math.sin(a) * 3.0 - m.x, tz = hero.z + Math.cos(a) * 3.0 - m.z, l = Math.hypot(tx, tz) || 1; go(m, dt, tx / l, tz / l, 3.2 * K); if (m.stuck > 0.25) { m.side *= -1; m.stuck = 0; }
+        if (m.cd <= 0 && mons.filter(o => o.kind === 'bat' && o.state === 'swoop').length < 2 + (Game.depth > 3)) { m.state = 'crouch'; m.t = 0; snd('bat', 0.6, m); } break; }
+      case 'crouch': go(m, dt, 0, 0, 0); m.air = damp(m.air, 0.96, 8, dt); turn(m, toHero(m), dt, 12); if (m.t > 0.32) { m.state = 'swoop'; m.t = 0; m.hitDone = false; const a = toHero(m); m.a = a; m.dx = Math.sin(a); m.dz = Math.cos(a); snd('bat', 0.8, m); } break;
+      case 'swoop': m.air = damp(m.air, 0.26, 12, dt); m.vx = m.dx * 7.0 * K; m.vz = m.dz * 7.0 * K; if (!m.hitDone && d < m.r + hero.r + 0.22) { m.hitDone = true; if (hurtHero(m.dmg, m.x, m.z, 3.5)) snd('bat', 0.75, m); m.t = Math.max(m.t, 0.38); } if (m.t > 0.48) { m.state = 'flee'; m.t = 0; m.fleeT = rnd.r(0.55, 0.95); m.cd = rnd.r(0.9, 1.8); } break;
+      case 'flee': m.air = damp(m.air, 0.86, 7, dt); flee(m, dt, 4.2 * K); if (m.t > m.fleeT) { m.state = 'chase'; m.scared = 0; } break;
+    }
+  },
   slime(m, dt, d) {
     const rest = m.size > 0.75 ? 0.62 : 0.42;
     switch (m.state) {
@@ -53,22 +66,52 @@ const AI = {
       case 'flee': m.air = Math.abs(Math.sin(m.t * 9)) * 0.3; flee(m, dt, 2.3); if (m.t > m.fleeT) { m.state = 'chase'; m.t = 0; m.air = 0; m.scared = 0; } break;
     }
   },
+  mage(m, dt, d) {
+    const K = 1 + Game.depth * 0.02;
+    switch (m.state) {
+      case 'chase': { const los = clearLine(m.x, m.z, hero.x, hero.z, 0.16, false); if (!los || d > 6.0 || d < 3.4) { chase(m, dt, 2.0 * K, 3.6); turn(m, toHero(m), dt, 7); } else { const a = toHero(m); go(m, dt, Math.sin(a + 1.4 * m.side), Math.cos(a + 1.4 * m.side), 1.35 * K, true); turn(m, a, dt, 8); if (m.stuck > 0.25) { m.side *= -1; m.stuck = 0; } }
+        if (los && d < 6.8 && m.cd <= 0) { m.state = 'cast'; m.t = 0; m.castT = Math.max(0.55, 0.78 - Game.depth * 0.012); snd('windup', 0.65, m); } break; }
+      case 'cast': go(m, dt, 0, 0, 0); if (m.t < m.castT * 0.75) turn(m, toHero(m), dt, 8); if (m.t > m.castT) { castEnemyBolt(m, m.a, 6.0 * K, m.dmg, false); snd('hex', 0.85, m); m.state = 'recover'; m.t = 0; } break;
+      case 'recover': go(m, dt, 0, 0, 0); if (m.t > 0.65) { m.state = 'chase'; m.cd = rnd.r(1.15, 1.95) / K; m.side = rnd.ch(0.5) ? 1 : -1; } break;
+      case 'flee': flee(m, dt, 2.4 * K); if (m.t > m.fleeT) { m.state = 'chase'; m.scared = 0; } break;
+    }
+  },
+  golem(m, dt, d) {
+    const K = 1 + Game.depth * 0.018;
+    switch (m.state) {
+      case 'chase': if (d > m.r + 1.15) chase(m, dt, 1.42 * K); else { go(m, dt, 0, 0, 0); turn(m, toHero(m), dt, 5); }
+        if (d < 2.25 && m.cd <= 0) { m.state = 'w_pound'; m.t = 0; m.poundT = Math.max(0.72, 0.96 - Game.depth * 0.012); snd('windup', 0.85, m); } break;
+      case 'w_pound': { go(m, dt, 0, 0, 0); const T = m.poundT; if (m.t < T * 0.55) turn(m, toHero(m), dt, 5); m.zone = { type: 'c', x: m.x + Math.sin(m.a) * 1.15, z: m.z + Math.cos(m.a) * 1.15, r: 1.4, k: m.t / T, left: T - m.t };
+        if (m.t > T) { const Z = m.zone; shake(0.18); snd('slam', 0.68, m); rings.push({ x: Z.x, z: Z.z, r: Z.r, t: 0, col: 0 }); burst(PK.puff, 18, Z.x, 0.1, Z.z, 2.6, 0.7, 0.65, 0.11, DUST); burst(PK.chip, 12, Z.x, 0.1, Z.z, 1.8, 3.2, 0.7, 0.08, CHIP); for (const h of party) if (Math.hypot(h.x - Z.x, h.z - Z.z) < Z.r + h.r * 0.45) as(h, () => hurtHero(m.dmg, Z.x, Z.z, 6)); m.zone = null; m.state = 'recover'; m.t = 0; } break; }
+      case 'recover': go(m, dt, 0, 0, 0); if (m.t > 0.95) { m.state = 'chase'; m.cd = rnd.r(0.7, 1.35) / K; } break;
+      case 'flee': flee(m, dt, 1.5); if (m.t > m.fleeT) { m.state = 'chase'; m.scared = 0; } break;
+    }
+  },
   // the bosses: every big attack is drawn on the floor before it lands
-  warden(m, dt, d) { boss(m, dt, d, ['slam', 'charge', 'sweep']); }, ooze(m, dt, d) { boss(m, dt, d, ['leap', 'burst', 'leap']); },
+  warden(m, dt, d) { boss(m, dt, d, ['slam', 'charge', 'sweep']); }, ooze(m, dt, d) { boss(m, dt, d, ['leap', 'burst', 'leap']); }, lich(m, dt, d) { boss(m, dt, d, ['volley', 'curse', 'nova']); },
 };
 function flee(m, dt, sp) { let a = Math.atan2(m.x - hero.x, m.z - hero.z); if (m.stuck > 0.15) { m.fa = (m.fa || 0) + 1.1 * m.side; m.stuck = 0; } a += m.fa || 0; if (m.t < 0.05) m.fa = 0; go(m, dt, Math.sin(a), Math.cos(a), sp); }
 function boss(m, dt, d, moves) {
   const rage = m.hp < m.maxHp * 0.5, w = rage ? 0.82 : 1;
-  const summon = () => { snd('roar', 0.9); shake(0.15); const kind = m.kind === 'warden' ? 'skel' : 'slime'; for (let i = 0; i < 2; i++) for (let t = 0; t < 20; t++) { const a = rnd.r(0, TAU), q = rnd.r(2, 4), x = m.x + Math.sin(a) * q, z = m.z + Math.cos(a) * q, c = cellOf(x, z); if (!L.floor[c] || blockedCell(c) || L.trap[c] || Math.hypot(x - hero.x, z - hero.z) < 1.4) continue; const s = spawn(kind, x, z, m.room, kind === 'slime' ? 0.62 : 1); s.awake = true; s.rise = 0.8; break; } };
+  const summon = () => {
+    snd('roar', 0.9); shake(0.15);
+    if (m.kind === 'lich') { rings.push({ x: m.x, z: m.z, r: 2.8, t: 0, col: 2 }); glow.hex.x = m.x; glow.hex.z = m.z; glow.hex.k = 1.6; }
+    const list = m.kind === 'warden' ? (m.phase > 1 ? ['skel', 'bat', 'skel'] : ['skel', 'bat']) : m.kind === 'ooze' ? (m.phase > 1 ? ['slime', 'bat', 'slime'] : ['slime', 'bat']) : (m.phase > 1 ? ['mage', 'bat', 'skel'] : ['bat', 'mage']);
+    for (const kind of list) for (let t = 0; t < 20; t++) { const a = rnd.r(0, TAU), q = rnd.r(2, 4.2), x = m.x + Math.sin(a) * q, z = m.z + Math.cos(a) * q, c = cellOf(x, z); if (!L.floor[c] || blockedCell(c) || L.trap[c] || Math.hypot(x - hero.x, z - hero.z) < 1.4) continue; const s = spawn(kind, x, z, m.room, kind === 'slime' ? 0.62 : 1); s.awake = true; s.rise = 0.8; break; }
+  };
   const area = (x, z, r) => { shake(0.3); snd('slam'); burst(PK.puff, 26, x, 0.1, z, r * 2.2, 0.7, 0.7, 0.12, DUST); burst(PK.chip, 16, x, 0.1, z, r * 1.3, 4, 0.8, 0.09, [0.4, 0.38, 0.36]); for (const h of party) if (Math.hypot(h.x - x, h.z - z) < r + h.r * 0.5) as(h, () => hurtHero(m.dmg, x, z, 8)); for (const o of mons) if (o !== m && !o.dead && Math.hypot(o.x - x, o.z - z) < r) { o.kx += (o.x - x) * 3; o.kz += (o.z - z) * 3; } };
   switch (m.state) {
     case 'chase': if (m.phase < 1 && m.hp < m.maxHp * 0.62) { m.phase = 1; summon(); m.state = 'roar'; m.t = 0; break; } if (m.phase < 2 && m.hp < m.maxHp * 0.3) { m.phase = 2; summon(); m.state = 'roar'; m.t = 0; break; }
-      if (m.kind === 'ooze') { go(m, dt, 0, 0, 0); m.sq = 0.5 + 0.5 * Math.sin(m.ph * 2); m.ph += dt * 3; turn(m, toHero(m), dt, 4); } else if (d > m.r + 1.1) chase(m, dt, rage ? 2.1 : 1.7); else { go(m, dt, 0, 0, 0); turn(m, toHero(m), dt, 4); }
-      if (m.cd <= 0) { let k = rnd.pick(moves); if (k === 'charge' && (d < 2.4 || !clearLine(m.x, m.z, hero.x, hero.z, 0.5, false))) k = 'slam'; if (k === 'sweep' && d > 3) k = 'slam'; if (k === 'slam' && d > 3.6) k = clearLine(m.x, m.z, hero.x, hero.z, 0.5, false) ? 'charge' : ''; if (k === 'burst' && d > 3) k = 'leap'; if (!k) break;
-        m.t = 0; m.hitDone = false; if (k === 'leap') { m.state = 'crouch'; } else { m.state = 'w_' + k; m.a = toHero(m); } snd(k === 'charge' || k === 'burst' ? 'roar' : 'windup', 0.6); } break;
+      if (m.kind === 'ooze') { go(m, dt, 0, 0, 0); m.sq = 0.5 + 0.5 * Math.sin(m.ph * 2); m.ph += dt * 3; turn(m, toHero(m), dt, 4); }
+      else if (m.kind === 'lich') { chase(m, dt, rage ? 1.85 : 1.5, 3.8); turn(m, toHero(m), dt, 5); }
+      else if (d > m.r + 1.1) chase(m, dt, rage ? 2.1 : 1.7); else { go(m, dt, 0, 0, 0); turn(m, toHero(m), dt, 4); }
+      if (m.cd <= 0) { let k = rnd.pick(moves); if (k === 'charge' && (d < 2.4 || !clearLine(m.x, m.z, hero.x, hero.z, 0.5, false))) k = 'slam'; if (k === 'sweep' && d > 3) k = 'slam'; if (k === 'slam' && d > 3.6) k = clearLine(m.x, m.z, hero.x, hero.z, 0.5, false) ? 'charge' : ''; if (k === 'burst' && d > 3) k = 'leap'; if (k === 'nova' && d > 3.2) k = rnd.ch(0.5) ? 'volley' : 'curse'; if (k === 'volley' && !clearLine(m.x, m.z, hero.x, hero.z, 0.2, false)) k = 'curse'; if (!k) break;
+        m.t = 0; m.hitDone = false; if (k === 'leap') { m.state = 'crouch'; } else { m.state = 'w_' + k; m.a = toHero(m); if (k === 'curse') { m.tx = hero.x; m.tz = hero.z; } } snd(k === 'charge' || k === 'burst' || k === 'nova' ? 'roar' : 'windup', 0.6); } break;
     case 'roar': go(m, dt, 0, 0, 0); if (m.t > 0.9) { m.state = 'chase'; m.cd = 0.4; } break;
-    case 'w_slam': { go(m, dt, 0, 0, 0); const T = 1.0 * w; if (m.t < T * 0.55) turn(m, toHero(m), dt, 5); m.zone = { type: 'c', x: m.x + Math.sin(m.a) * 1.95, z: m.z + Math.cos(m.a) * 1.95, r: 1.75, k: m.t / T, left: T - m.t }; if (m.t > T) { area(m.zone.x, m.zone.z, m.zone.r); m.zone = null; m.state = 'recover'; m.t = 0; m.rec = 1.15; } break; }
-    case 'w_sweep': case 'w_burst': { go(m, dt, 0, 0, 0); const T = (m.kind === 'ooze' ? 1.1 : 0.95) * w; m.zone = { type: 'c', x: m.x, z: m.z, r: m.kind === 'ooze' ? 2.9 : 2.55, k: m.t / T, left: T - m.t }; m.sq = m.t / T; if (m.t > T) { if (m.kind === 'warden') slash(m.x, m.z, m.a, 2.7, 3.05, 0, 1, 0.3, [1.5, 0.7, 0.3], 1.0); area(m.x, m.z, m.zone.r); m.zone = null; m.state = 'recover'; m.t = 0; m.rec = 1.0; } break; }
+    case 'w_slam': { go(m, dt, 0, 0, 0); const T = 1.0 * w; if (m.t < T * 0.55) turn(m, toHero(m), dt, 5); m.zone = { type: 'c', x: m.x + Math.sin(m.a) * 1.95, z: m.z + Math.cos(m.a) * 1.95, r: 1.75, k: m.t / T, left: T - m.t }; if (m.t > T) { rings.push({ x: m.zone.x, z: m.zone.z, r: m.zone.r, t: 0, col: 0 }); area(m.zone.x, m.zone.z, m.zone.r); m.zone = null; m.state = 'recover'; m.t = 0; m.rec = 1.15; } break; }
+    case 'w_sweep': case 'w_burst': case 'w_nova': { go(m, dt, 0, 0, 0); const T = (m.kind === 'ooze' ? 1.1 : 0.95) * w; m.zone = { type: 'c', x: m.x, z: m.z, r: m.kind === 'ooze' ? 2.9 : m.kind === 'lich' ? 2.75 : 2.55, k: m.t / T, left: T - m.t }; m.sq = m.t / T; if (m.t > T) { if (m.kind === 'warden') slash(m.x, m.z, m.a, 2.7, 3.05, 0, 1, 0.3, [1.5, 0.7, 0.3], 1.0); if (m.kind === 'lich') { snd('hex', 1, m); rings.push({ x: m.x, z: m.z, r: m.zone.r, t: 0, col: 2 }); glow.hex.x = m.x; glow.hex.z = m.z; glow.hex.k = 1.8; burst(PK.spark, 28, m.x, 0.7, m.z, 4, 3, 0.7, 0.09, HEX); } else rings.push({ x: m.x, z: m.z, r: m.zone.r, t: 0, col: 0 }); area(m.x, m.z, m.zone.r); m.zone = null; m.state = 'recover'; m.t = 0; m.rec = 1.0; } break; }
+    case 'w_volley': { go(m, dt, 0, 0, 0); const T = 0.85 * w; if (m.t < T * 0.7) turn(m, toHero(m), dt, 7); if (m.t > T) { const n = rage ? 5 : 3; for (let i = 0; i < n; i++) castEnemyBolt(m, m.a + (i - (n - 1) / 2) * 0.28, 6.4, m.dmg, true); snd('hex', 1, m); m.state = 'recover'; m.t = 0; m.rec = 1.05; } break; }
+    case 'w_curse': { go(m, dt, 0, 0, 0); const T = 1.05 * w; turn(m, toHero(m), dt, 5); m.zone = { type: 'c', x: m.tx, z: m.tz, r: 1.85, k: m.t / T, left: T - m.t }; if (m.t > T) { snd('hex', 1, m); rings.push({ x: m.tx, z: m.tz, r: 1.95, t: 0, col: 2 }); glow.hex.x = m.tx; glow.hex.z = m.tz; glow.hex.k = 1.7; burst(PK.spark, 26, m.tx, 0.5, m.tz, 3.6, 3.2, 0.7, 0.09, HEX); area(m.tx, m.tz, 1.85); m.zone = null; m.state = 'recover'; m.t = 0; m.rec = 1.0; } break; }
     case 'w_charge': { go(m, dt, 0, 0, 0); const T = 0.95 * w; if (m.t < T * 0.6) turn(m, toHero(m), dt, 7); let len = 1; while (len < 7.5 && clearLine(m.x, m.z, m.x + Math.sin(m.a) * (len + 0.4), m.z + Math.cos(m.a) * (len + 0.4), 0.55, false)) len += 0.4; m.len = len; m.zone = { type: 'l', x: m.x, z: m.z, a: m.a, len: len + 0.6, w: 0.85, k: m.t / T, left: T - m.t }; if (m.t > T) { m.zone = null; m.state = 'charge'; m.t = 0; snd('roar', 0.7); } break; }
     case 'charge': m.vx = Math.sin(m.a) * 9; m.vz = Math.cos(m.a) * 9; for (const h of party) if (dist(m, h) < m.r + h.r + 0.35) as(h, () => hurtHero(m.dmg, m.x, m.z, 9)); if (fx() < 0.6) part(PK.puff, m.x, 0.1, m.z, fx.r(-1, 1), 0.6, fx.r(-1, 1), 0.5, 0.13, ...DUST); if (m.t > m.len / 9 || m.stuck > 0.05) { if (m.stuck > 0.05) { shake(0.3); snd('slam', 0.8); } m.state = 'recover'; m.t = 0; m.rec = 1.35; } break;
     case 'crouch': { go(m, dt, 0, 0, 0); turn(m, toHero(m), dt, 6); m.sq = 1; if (m.t > 0.4 * w) { m.state = 'leap'; m.t = 0; let q = Math.min(5.5, d), a = toHero(m); while (q > 0.5 && !clearLine(m.x, m.z, m.x + Math.sin(a) * q, m.z + Math.cos(a) * q, 0.8, false)) q -= 0.3; m.x0 = m.x; m.z0 = m.z; m.tx = m.x + Math.sin(a) * q; m.tz = m.z + Math.cos(a) * q; snd('hop', 1); } break; }
@@ -86,11 +129,11 @@ function stepMons(dt0) {
     if (m.rise > 0) { m.rise -= dt; if (fx() < 0.4) part(PK.puff, m.x + fx.r(-0.3, 0.3), 0.05, m.z + fx.r(-0.3, 0.3), 0, 0.7, 0, 0.5, 0.08, ...DUST); if (m.rise <= 0) { m.state = 'chase'; m.t = 0; m.cd = 0.4; } continue; }
     if (!m.awake) { // idle: wander around the home spot, notice the hero by sight
       if (d > 26) continue;
-      if (up(hero) && d < 8.2 && (d < 2.5 || clearLine(m.x, m.z, hero.x, hero.z, 0, false))) { m.awake = true; m.state = 'chase'; m.t = 0; m.cd = rnd.r(0.3, 0.9); alert(m); if (m.kind === 'rat') snd('squeal', 0.5, m); if (m.boss) { snd('roar'); m.cd = 1; } continue; }
-      if (m.boss) { go(m, dt, 0, 0, 0); m.ph += dt; } else if (m.state === 'walk') { const ax = m.wx - m.x, az = m.wz - m.z, l = Math.hypot(ax, az); if (l < 0.3 || m.t > 3 || m.stuck > 0.3) { m.state = 'idle'; m.t = rnd.r(-1.5, 0); } else { go(m, dt, ax / l, az / l, m.kind === 'rat' ? 2 : m.kind === 'slime' ? 0.8 : 1.1); if (m.kind === 'slime') m.air = Math.abs(Math.sin(m.t * 5)) * 0.25; } } else { go(m, dt, 0, 0, 0); m.air = 0; m.sq = 0.4 + 0.4 * Math.sin(m.ph += dt * 2.4); if (m.t > 1) { const a = rnd.r(0, TAU), q = rnd.r(0.8, 2.2), x = m.x + Math.sin(a) * q, z = m.z + Math.cos(a) * q; m.t = 0; if (clearLine(m.x, m.z, x, z, m.r, true)) { m.state = 'walk'; m.wx = x; m.wz = z; } } }
+      if (up(hero) && d < 8.2 && (d < 2.5 || clearLine(m.x, m.z, hero.x, hero.z, 0, false))) { m.awake = true; m.state = 'chase'; m.t = 0; m.cd = rnd.r(0.3, 0.9); alert(m); if (m.kind === 'rat') snd('squeal', 0.5, m); if (m.kind === 'bat') snd('bat', 0.5, m); if (m.boss) { snd('roar'); m.cd = 1; if (BOSS_NAME[m.kind]) say(BOSS_NAME[m.kind]); } continue; }
+      if (m.boss) { go(m, dt, 0, 0, 0); m.ph += dt; } else if (m.state === 'walk') { const ax = m.wx - m.x, az = m.wz - m.z, l = Math.hypot(ax, az); if (l < 0.3 || m.t > 3 || m.stuck > 0.3) { m.state = 'idle'; m.t = rnd.r(-1.5, 0); } else { go(m, dt, ax / l, az / l, m.kind === 'rat' ? 2 : m.kind === 'bat' ? 2.4 : m.kind === 'golem' ? 0.75 : m.kind === 'slime' ? 0.8 : 1.1); if (m.kind === 'slime') m.air = Math.abs(Math.sin(m.t * 5)) * 0.25; if (m.kind === 'bat') m.air = 0.78 + Math.sin(m.ph += dt * 4) * 0.1; } } else { go(m, dt, 0, 0, 0); m.air = m.kind === 'bat' ? 0.78 + Math.sin(m.ph += dt * 4) * 0.1 : 0; m.sq = 0.4 + 0.4 * Math.sin(m.ph += dt * 2.4); if (m.t > 1) { const a = rnd.r(0, TAU), q = rnd.r(0.8, 2.2), x = m.x + Math.sin(a) * q, z = m.z + Math.cos(a) * q; m.t = 0; if (clearLine(m.x, m.z, x, z, m.r, true)) { m.state = 'walk'; m.wx = x; m.wz = z; } } }
     } else {
       awake++; if (d < 8.5) near++; if (m.state === 'idle' || m.state === 'walk') m.state = 'chase';
-      if (!up(hero) || hero.state === 'stairs') { m.guard = false; m.zone = null; if (m.air > 0) m.air = Math.max(0, m.air - dt * 3); m.state = 'chase'; if (hero.state === 'dead' && d > 1.8) chase(m, dt, 1); else go(m, dt, 0, 0, 0); m.cd = 1; }
+      if (!up(hero) || hero.state === 'stairs') { m.guard = false; m.zone = null; if (m.air > 0 && m.kind !== 'bat') m.air = Math.max(0, m.air - dt * 3); m.state = 'chase'; if (hero.state === 'dead' && d > 1.8) chase(m, dt, 1); else go(m, dt, 0, 0, 0); m.cd = 1; }
       else if (m.state === 'stun') { go(m, dt, 0, 0, 0); m.zone = null; if (m.t > m.stunT) { m.state = 'chase'; m.t = 0; m.cd = Math.min(m.cd, rnd.r(0.15, 0.6)); } } else AI[m.kind](m, dt, d);
     }
     const f = Math.exp(-7 * dt), ox = m.x, oz = m.z; m.kx *= f; m.kz *= f; const want = Math.hypot(m.vx, m.vz); move(m, (m.vx + m.kx) * dt, (m.vz + m.kz) * dt); const real = Math.hypot(m.x - ox, m.z - oz) / dt; m.stuck = want > 0.6 && real < want * 0.35 ? (m.stuck || 0) + dt : 0; m.spd = damp(m.spd, real, 10, dt);
@@ -135,10 +178,10 @@ function stepWorld(dt) {
   // stairs
   h = lead; const S = L.stairs; if (up(h) && h.state !== 'stairs' && Game.phase === 'play' && Math.abs(h.x - S.x) < 0.85 && h.z < S.z + 0.12 && h.z > S.z - 0.6 && h.state === 'move' && Game.intent.mz < -0.6 && (S.hold = (S.hold || 0) + dt) > 0.22) { h.state = 'stairs'; h.t = 0; h.ghost = true; Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); } if (Game.intent.mz > -0.6) S.hold = 0;
   // never a long quiet spell: something crawls out when nothing has been near for a while
-  if (up(h) && Game.phase === 'play') { L.quiet = L.near ? 0 : L.quiet + dt; const inExit = L.room[cellOf(h.x, h.z)] === L.exit.i; if (L.quiet > (inExit ? 2.5 : 0.7) && L.ambush < 16) { L.quiet = 0; L.ambush++; ambush(rnd.ch(0.6) ? 'rat' : L.th.name === 'crypt' || rnd.ch(0.5) ? 'skel' : 'slime'); } }
+  if (up(h) && Game.phase === 'play') { L.quiet = L.near ? 0 : L.quiet + dt; const inExit = L.room[cellOf(h.x, h.z)] === L.exit.i; if (L.quiet > (inExit ? 2.5 : 0.7) && L.ambush < 18) { L.quiet = 0; L.ambush++; const pool = L.th.name === 'crypt' ? ['bat', 'mage', 'skel', 'rat'] : L.th.name === 'forge' ? ['golem', 'mage', 'slime', 'bat', 'skel'] : L.th.name === 'cells' ? ['slime', 'bat', 'rat', 'mage', 'golem'] : ['rat', 'bat', 'skel', 'mage', 'slime', 'golem']; ambush(rnd.pick(pool)); } }
 }
-function ambush(kind, n = kind === 'rat' ? 3 + (Game.depth > 3) : 1 + (Game.depth > 2)) { let k = 0; for (let t = 0; t < 60 && k < n; t++) { const a = rnd.r(0, TAU), q = rnd.r(3.6, 6.5), x = hero.x + Math.sin(a) * q, z = hero.z + Math.cos(a) * q, i = cellOf(x, z); if (x < 1 || z < 1 || x > GW - 2 || z > GH - 2 || !L.floor[i] || blockedCell(i) || L.trap[i] || L.doorAt.has(i) || !clearLine(hero.x, hero.z, x, z, 0.1, false)) continue; const m = spawn(kind, x, z, L.room[i]); m.awake = true; m.rise = 0.75; m.a = toHero(m); k++; } }
-function wave() { ambush(L.th.name === 'cells' ? 'slime' : 'skel', Math.min(3, 1 + (Game.depth >> 1))); if (Game.depth > 1) ambush('rat', 2); }
+function ambush(kind, n = kind === 'rat' ? 3 + (Game.depth > 3) : kind === 'bat' ? 2 + (Game.depth > 3) : kind === 'golem' ? 1 : 1 + (Game.depth > 2)) { let k = 0; for (let t = 0; t < 60 && k < n; t++) { const a = rnd.r(0, TAU), q = rnd.r(3.6, 6.5), x = hero.x + Math.sin(a) * q, z = hero.z + Math.cos(a) * q, i = cellOf(x, z); if (x < 1 || z < 1 || x > GW - 2 || z > GH - 2 || !L.floor[i] || blockedCell(i) || L.trap[i] || L.doorAt.has(i) || !clearLine(hero.x, hero.z, x, z, 0.1, false)) continue; const m = spawn(kind, x, z, L.room[i]); m.awake = true; m.rise = 0.75; m.a = toHero(m); k++; } }
+function wave() { const main = L.th.name === 'cells' ? 'slime' : L.th.name === 'forge' ? 'golem' : L.th.name === 'crypt' ? 'mage' : 'skel'; ambush(main, main === 'golem' ? 1 : Math.min(3, 1 + (Game.depth >> 1))); ambush(rnd.ch(0.55) ? 'bat' : 'rat', 2 + (Game.depth > 2)); if (Game.depth > 1 && main !== 'mage') ambush('mage', 1); }
 function buy(p) {
   const h = hero; Game.gold -= p.cost; h.lv[p.what]++; p.cd = 0.75; p.stay = 0; Game.bought = (Game.bought || 0) + 1; Bot.progress(); snd('upgrade'); if (p.what === 'heart') for (const q of party) { q.maxHp = Math.min(20, q.maxHp + 2); if (up(q)) q.hp = Math.min(q.maxHp, q.hp + 2); }
   const c = p.what === 'heart' ? [2.4, 0.3, 0.3] : p.what === 'sword' ? [1.6, 0.9, 2.8] : [3, 1.4, 0.3]; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU * 3, y = i / 40 * 1.9; part(PK.ember, h.x + Math.sin(a) * 0.55, y, h.z + Math.cos(a) * 0.55, Math.cos(a) * 0.8, 1.2, -Math.sin(a) * 0.8, 0.9 + fx() * 0.5, 0.08, ...c); } h.flash = 0.5; h.flare = 1;

@@ -41,6 +41,43 @@ function poseMon(m, dt) {
   } else if (m.kind === 'rat') {
     m.ph += m.spd * dt * 5.2; const A = m.amt, p = m.ph; B.body.position.y = 0.23 + Math.abs(Math.sin(p)) * 0.05 * A; rot(B.body, Math.sin(p) * 0.12 * A, 0, 0); const cr = m.state === 'crouch' ? smooth(0, 0.18, m.t) : 0; if (cr) { B.body.position.y -= 0.07 * cr; B.body.rotation.x = 0.18 * cr; } if (m.state === 'dart') { B.body.rotation.x = -0.25; B.body.position.y = 0.3; } if (m.state === 'stun') B.body.rotation.z = 0.5;
     B.FL.rotation.x = Math.sin(p) * 0.9 * A; B.FR.rotation.x = Math.sin(p + 0.7) * 0.9 * A; B.BL.rotation.x = -Math.sin(p) * 0.9 * A; B.BR.rotation.x = -Math.sin(p + 0.7) * 0.9 * A; rot(B.head, (A < 0.2 ? Math.sin(T * 3 + m.x) * 0.18 : 0) - cr * 0.2, A < 0.2 ? Math.sin(T * 1.7 + m.z) * 0.4 : 0, 0); const w = T * (4 + A * 8) + m.x; rot(B.t1, 0.25, Math.sin(w) * 0.35); rot(B.t2, -0.1, Math.sin(w - 0.8) * 0.45); rot(B.t3, -0.15, Math.sin(w - 1.6) * 0.5); u.uRim.value = 0.7 + cr * 1.2;
+  } else if (m.kind === 'bat') {
+    const fl = Math.sin(T * (m.state === 'swoop' ? 22 : 14) + m.x * 4), cr = m.state === 'crouch' ? smooth(0, 0.25, m.t) : 0, sw = m.state === 'swoop' ? 1 : 0;
+    B.body.position.y = 0.28 + fl * 0.045; rot(B.body, sw ? 0.38 : -0.28 * cr + 0.14 * m.amt, 0, Math.sin(T * 5 + m.z) * 0.1);
+    rot(B.head, -0.15 - cr * 0.22, Math.sin(T * 3 + m.x) * 0.15, 0);
+    const w1 = sw ? -0.35 : cr ? 0.9 : fl * 0.8, w2 = sw ? -0.45 : fl * 0.58 - 0.15;
+    rot(B.wingL, 0, sw ? -0.48 : 0, w1); rot(B.tipL, 0, 0, w2); rot(B.wingR, 0, sw ? 0.48 : 0, -w1); rot(B.tipR, 0, 0, -w2);
+    if (sw && fx() < 0.55) part(PK.puff, m.x + fx.r(-0.15, 0.15), m.air + 0.25, m.z + fx.r(-0.15, 0.15), fx.r(-0.4, 0.4), 0.3, fx.r(-0.4, 0.4), 0.3, 0.06, 0.32, 0.18, 0.36);
+    u.uRim.value = 0.85 + cr * 1.3 + (m.scared ? 0.8 : 0);
+  } else if (m.kind === 'mage' || m.kind === 'lich') {
+    const bob = Math.sin(T * 3.1 + m.x * 2) * 0.08, st = m.state, cast = st === 'cast' || st === 'w_volley' || st === 'w_curse' || st === 'w_nova';
+    B.hips.position.y = 0.68 + bob;
+    rot(B.hips, 0.08 * m.amt, Math.sin(T * 1.8 + m.z) * 0.08, 0); rot(B.skirt, 0.18 * m.amt + Math.sin(T * 4.2 + m.x) * 0.09, 0, Math.cos(T * 3.5 + m.z) * 0.07);
+    rot(B.spine, 0.06 + 0.08 * m.amt, 0, 0); rot(B.head, -0.04, Math.sin(T * 1.4 + m.z) * 0.14, 0);
+    if (m.boss) rot(B.halo, 0, 0, T * (cast ? 4.2 : 1.4) + m.x); else rot(B.halo, 0, T * (cast ? 5.0 : 2.1) + m.x, 0.18);
+    let aR = -0.65 + bob * 1.2, aL = -0.35 - bob * 1.2, stf = 0.2;
+    if (cast) {
+      const W = st === 'cast' ? m.castT : 0.9, k = smooth(0, W * 0.7, m.t);
+      aR = lerp(aR, -2.55, k); aL = lerp(aL, -2.15, k); stf = lerp(0.2, -0.45, k); B.spine.rotation.x = lerp(0.06, -0.24, k);
+      if (fx() < (m.boss ? 0.55 : 0.35)) { const a = fx() * TAU, q = 0.35 * m.scale; part(PK.spark, m.x + Math.sin(a) * q, (1.25 + fx() * 0.4) * m.scale * 0.7, m.z + Math.cos(a) * q, -Math.sin(a) * 0.9, 0.6, -Math.cos(a) * 0.9, 0.26, 0.06, ...HEX); }
+    } else if (st === 'recover') {
+      const k = smooth(0, 0.55, m.t); aR = lerp(-1.35, aR, k); aL = lerp(-1.1, aL, k); stf = lerp(1.15, 0.2, k); B.spine.rotation.x = lerp(0.28, 0.06, k);
+    } else if (st === 'roar') { aR = -2.45; aL = -2.45; B.head.rotation.x = -0.4; B.spine.rotation.x = -0.26; }
+    else if (st === 'stun') { const k = Math.sin(clamp(m.t / m.stunT, 0, 1) * Math.PI); B.spine.rotation.x = -0.45 * k; aR = 0.1; aL = 0.1; }
+    rot(B.armR, aR, -0.15, 0); rot(B.armL, aL, 0.15, 0); rot(B.staff, -R90 - aR + stf, 0, 0);
+    if (m.boss && fx() < 0.2) part(PK.ember, m.x + fx.r(-0.5, 0.5), 0.3 + fx() * 0.6, m.z + fx.r(-0.5, 0.5), 0, 0.8, 0, 0.55, 0.06, ...HEX);
+    u.uRim.value = (m.boss ? 0.85 : 0.78) + (cast ? 1.25 * smooth(0, 0.7, m.t) : 0);
+  } else if (m.kind === 'golem') {
+    m.ph += m.spd * dt * 2.3; const A = m.amt, p = m.ph, st = m.state;
+    B.hips.position.y = 0.58 + Math.abs(Math.sin(p)) * 0.05 * A; rot(B.hips, 0, Math.sin(p) * 0.13 * A, Math.cos(p) * 0.07 * A);
+    B.legL.rotation.x = -Math.sin(p) * 0.54 * A; B.legR.rotation.x = Math.sin(p) * 0.54 * A;
+    rot(B.spine, 0.12 + 0.06 * A, -Math.sin(p) * 0.14 * A, 0); rot(B.head, -0.05, Math.sin(T * 1.1 + m.x) * 0.1, 0);
+    let aL = -0.25 - Math.sin(p) * 0.45 * A, aR = -0.25 + Math.sin(p) * 0.45 * A, fL = -0.35, fR = -0.35;
+    if (st === 'w_pound') { const k = smooth(0, m.poundT * 0.7, m.t); aL = lerp(aL, -2.85, k); aR = lerp(aR, -2.85, k); fL = fR = lerp(-0.35, -0.18, k); B.spine.rotation.x = lerp(0.12, -0.30, k); if (fx() < 0.35) part(PK.ember, m.x + fx.r(-0.4, 0.4), 1.4, m.z + fx.r(-0.4, 0.4), fx.r(-0.4, 0.4), 0.7, fx.r(-0.4, 0.4), 0.35, 0.06, 2.6, 1.0, 0.2); }
+    else if (st === 'recover') { const k = smooth(0.35, 0.9, m.t); aL = lerp(-0.9, aL, k); aR = lerp(-0.9, aR, k); B.spine.rotation.x = lerp(0.48, 0.12, k); }
+    else if (st === 'stun') { const k = Math.sin(clamp(m.t / m.stunT, 0, 1) * Math.PI); B.spine.rotation.x = -0.38 * k; aL = aR = 0.2; }
+    rot(B.armL, aL, 0.1, -0.08); rot(B.armR, aR, -0.1, 0.08); rot(B.foreL, fL); rot(B.foreR, fR);
+    u.uRim.value = 0.58 + (st === 'w_pound' ? 1.2 * smooth(0, m.poundT, m.t) : 0);
   } else { // jelly: squash before the jump, stretch in the air
     const wob = Math.sin(T * 6 + m.x * 3) * 0.035, s = m.air > 0.05 ? 1.16 : 1 - 0.27 * m.sq + wob, q = 1 / Math.sqrt(s); m.sy = damp(m.sy || 1, s, 16, dt); m.sx = damp(m.sx || 1, q, 16, dt); B.body.scale.set(m.sx, m.sy, m.sx); u.uRim.value = 1.0 + (m.scared ? 1 : 0);
   }

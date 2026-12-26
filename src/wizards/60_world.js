@@ -4,7 +4,7 @@ let rnd = RNG(1), L = null, mons = [], items = [];
 // two wizards. `hero` is whichever one the rules are looking at right now; `lead` is the one in front (or the player's)
 const Share = { potions: 1, key: false, lv: { heart: 0, sword: 0, torch: 0 } };
 const wizard = (id, kind) => { const w = { id, kind, r: 0.28, rig: null, tip: new V3() }; for (const k of ['potions', 'key', 'lv']) Object.defineProperty(w, k, { get: () => Share[k], set: v => { Share[k] = v; } }); return w; };
-const party = [wizard(0, 'fire'), wizard(1, 'ice')]; let hero = party[0], lead = party[0], bolts = [];
+const party = [wizard(0, 'fire'), wizard(1, 'ice')]; let hero = party[0], lead = party[0], bolts = [], ebolts = [];
 const as = (h, f) => { const o = hero; hero = h; try { return f(); } finally { hero = o; } };
 const up = h => h.state !== 'down' && h.state !== 'dead', mate = h => party[1 - h.id];
 const nearWiz = o => { const [a, b] = party; if (up(a) !== up(b)) return up(a) ? a : b; return dist(a, o) <= dist(b, o) ? a : b; };
@@ -111,7 +111,7 @@ function startRun(seed) {
   lead = hero = party[0]; bots.forEach(b => b.reset()); enterDepth(1);
 }
 function enterDepth(d) {
-  Game.depth = d; Game.best = Math.max(Game.best, d); L = Game.L = makeLevel(d, Game.seed * 31 + d * 1013); buildWorld(L); setupLevel(); bolts = [];
+  Game.depth = d; Game.best = Math.max(Game.best, d); L = Game.L = makeLevel(d, Game.seed * 31 + d * 1013); buildWorld(L); setupLevel(); bolts = []; ebolts = [];
   const S = L.start; let at = [Math.round(S.cx), Math.round(S.cz)], bd = 99; for (let z = S.z0 + 1; z < S.z1; z++) for (let x = S.x0 + 1; x < S.x1; x++) { const i = L.id(x, z); if (blockedCell(i) || blockedCell(i + 1) || L.trap[i] || L.trap[i + 1]) continue; const q = Math.hypot(x - S.cx, z - S.cz); if (q < bd) { bd = q; at = [x, z]; } }
   if (Game.mode === 'attract' && d > 1) lead = party[d % 2 ? 0 : 1]; hero = lead; Share.key = false; // they take turns going first
   for (const h of party) { if (h.state === 'down') h.hp = 3; Object.assign(h, { x: at[0] + (h === lead ? 0 : 1), z: at[1], vx: 0, vz: 0, state: 'move', t: 0, combo: -1, ghost: false, y: 0, rev: 0 }); collide(h); for (const m of mons) if (dist(m, h) < 2.6) { m.x += (m.x - h.x) || 1; settle(m); } }
@@ -131,9 +131,15 @@ function startAttack(n, I) { hero.state = 'attack'; hero.combo = n; hero.t = 0; 
 function castSpell() {
   const h = hero, big = h.combo === 2, fire = h.kind === 'fire', a = h.aim, sx = Math.sin(a), sz = Math.cos(a), v = big ? 9 : fire ? 10.5 : 12.5; h.flare = big ? 1 : 0.5; snd(fire ? (big ? 'fireball' : 'firebolt') : (big ? 'icelance' : 'iceshard'), 0.9, h);
   // beasts right in front of the fire staff get the flame in the face: they recoil
-  if (fire && mons.some(m => !m.dead && (m.kind === 'rat' || m.kind === 'slime') && dist(m, h) < 1.9 && Math.abs(angDiff(a, Math.atan2(m.x - h.x, m.z - h.z))) < 1.3)) torchSweep();
+  if (fire && mons.some(m => !m.dead && (m.kind === 'rat' || m.kind === 'slime' || m.kind === 'bat') && dist(m, h) < 1.9 && Math.abs(angDiff(a, Math.atan2(m.x - h.x, m.z - h.z))) < 1.3)) torchSweep();
   bolts.push({ kind: h.kind, x: h.x, z: h.z, y: 1.05, a, vx: sx * v, vz: sz * v, t: 0, life: (RANGE + 1.2) / v, big, dmg: magic() * (fire ? (big ? 1.7 : 1.0) : (big ? 1.2 : 0.85)), hit: new Set(), seed: fx(), by: h });
   burst(fire ? PK.ember : PK.spark, big ? 12 : 6, h.x + sx * 0.5, 1.15, h.z + sz * 0.5, 1.2, 1.2, 0.4, 0.06, fire ? [3, 1.2, 0.25] : FROST, sx * 2, sz * 2); h.vx -= sx * (big ? 2.4 : 1); h.vz -= sz * (big ? 2.4 : 1);
+}
+function castEnemyBolt(m, a, sp, dmg, big = false) {
+  const sx = Math.sin(a), sz = Math.cos(a), y = m.boss ? 1.45 : 1.05;
+  ebolts.push({ x: m.x + sx * (m.r + 0.25), z: m.z + sz * (m.r + 0.25), y, a, vx: sx * sp, vz: sz * sp, r: big ? 0.28 : 0.2, t: 0, life: (big ? 10.5 : 8.5) / sp, dmg, big, seed: fx() });
+  glow.hex.x = m.x; glow.hex.z = m.z; glow.hex.k = Math.max(glow.hex.k, big ? 1.2 : 0.8);
+  burst(PK.spark, big ? 10 : 6, m.x + sx * (m.r + 0.25), y, m.z + sz * (m.r + 0.25), 1.4, 1.2, 0.35, 0.06, HEX, sx * 1.5, sz * 1.5);
 }
 const FROST = [0.6, 1.5, 3], STEAM = [0.5, 0.55, 0.6];
 function stepBolts(dt) {
@@ -146,13 +152,24 @@ function stepBolts(dt) {
     if (!b.gone && b.t > b.life) boom(b); if (fx() < 0.75) { const f = b.kind === 'fire'; part(f ? PK.ember : PK.puff, b.x + fx.r(-0.08, 0.08), b.y + fx.r(-0.05, 0.1), b.z + fx.r(-0.08, 0.08), fx.r(-0.4, 0.4), fx.r(0, 0.6), fx.r(-0.4, 0.4), 0.35, b.big ? 0.09 : 0.06, ...(f ? [3, 1.2, 0.25] : FROST)); }
   }
   bolts = bolts.filter(b => !b.gone);
+  for (const b of ebolts) {
+    b.t += dt; const n = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vz) * dt / 0.12)); b.y = damp(b.y, 0.82, 4, dt);
+    for (let i = 0; i < n && !b.gone; i++) {
+      b.x += b.vx * dt / n; b.z += b.vz * dt / n;
+      if (pointBlocked(b.x, b.z, false)) { b.gone = true; glow.hex.x = b.x; glow.hex.z = b.z; glow.hex.k = 0.75; burst(PK.spark, 8, b.x, b.y, b.z, 1.6, 1.5, 0.35, 0.06, HEX); break; }
+      for (const h of party) { if (!up(h) || h.state === 'stairs' || Math.hypot(h.x - b.x, h.z - b.z) > h.r + b.r) continue; as(h, () => hurtHero(b.dmg, b.x, b.z, 4)); b.gone = true; glow.hex.x = b.x; glow.hex.z = b.z; glow.hex.k = 1.1; burst(PK.spark, 12, b.x, b.y, b.z, 2.2, 2, 0.4, 0.07, HEX); break; }
+    }
+    if (!b.gone && b.t > b.life) { b.gone = true; burst(PK.spark, 6, b.x, b.y, b.z, 1.2, 1.2, 0.3, 0.06, HEX); }
+    if (!b.gone && fx() < 0.65) part(PK.spark, b.x + fx.r(-0.07, 0.07), b.y + fx.r(-0.05, 0.07), b.z + fx.r(-0.07, 0.07), fx.r(-0.3, 0.3), fx.r(0, 0.5), fx.r(-0.3, 0.3), 0.3, b.big ? 0.08 : 0.055, ...HEX);
+  }
+  ebolts = ebolts.filter(b => !b.gone);
 }
-const rings = [], glow = { fire: { x: 0, z: 0, k: 0 }, ice: { x: 0, z: 0, k: 0 } };
-function boom(b) { // small bolts puff out, big ones take an area
+const rings = [], glow = { fire: { x: 0, z: 0, k: 0 }, ice: { x: 0, z: 0, k: 0 }, hex: { x: 0, z: 0, k: 0 } };
+function boom(b) { // small bolts puff out, big ones take an area and sweep away enemy hex orbs
   if (b.gone) return; b.gone = true; const f = b.kind === 'fire', R = b.big ? (f ? 1.75 : 1.85) : f ? 0.8 : 0; if (b.big) { snd(f ? 'blast' : 'freeze', 0.9, b); shake(f ? 0.13 : 0.08); rings.push({ x: b.x, z: b.z, r: R, t: 0, ice: !f }); }
   const g = glow[b.kind]; g.x = b.x; g.z = b.z; g.k = b.big ? 1.5 : 0.7; burst(f ? PK.ember : PK.spark, b.big ? 34 : 9, b.x, b.y, b.z, b.big ? 3.4 : 1.7, b.big ? 2.8 : 1.6, b.big ? 0.8 : 0.4, b.big ? 0.1 : 0.06, f ? [3.2, 1.3, 0.25] : FROST); if (!f) burst(PK.chip, b.big ? 14 : 4, b.x, b.y, b.z, 2, 2.4, 0.7, 0.07, [0.5, 0.9, 1.3]);
   if (R) for (const m of mons) { if (m.dead || m.rise > 0 || b.hit.has(m)) continue; const dx = m.x - b.x, dz = m.z - b.z, d = Math.hypot(dx, dz); if (d > R + m.r || !clearLine(b.x, b.z, m.x, m.z, 0, false)) continue; b.hit.add(m); hitMon(m, b.dmg * (b.big ? 0.75 : 0.5), dx / (d || 1), dz / (d || 1), b.big ? 5 : 1.5, b.big, false, b.kind); }
-  if (b.big) for (const c of L.breaks) if (c.alive && Math.hypot(c.x - b.x, c.z - b.z) < R) smash(c);
+  if (b.big) { for (const c of L.breaks) if (c.alive && Math.hypot(c.x - b.x, c.z - b.z) < R) smash(c); for (const e of ebolts) if (!e.gone && Math.hypot(e.x - b.x, e.z - b.z) < R + 0.35) { e.gone = true; burst(PK.spark, 8, e.x, e.y, e.z, 1.8, 1.8, 0.35, 0.06, HEX); } }
 }
 function stepHero(dt, I) {
   const h = hero, im = Math.hypot(I.mx, I.mz), L1 = im > 1 ? 1 / im : 1; let mx = I.mx * L1, mz = I.mz * L1; h.t += dt; h.inv = Math.max(0, h.inv - dt); h.rollCd = Math.max(0, h.rollCd - dt); h.buf = Math.max(0, h.buf - dt); h.flash = Math.max(0, h.flash - dt * 7); h.flare = Math.max(0, h.flare - dt * 2.4);
@@ -188,7 +205,7 @@ function partPair() { const [a, b] = party; if (a.state === 'stairs' || b.state 
 function torchSweep() { // fire close to their eyes: beasts recoil
   hero.flare = 1; snd('scare', 0.8, hero); const R = 2.6 + hero.lv.torch * 0.18, tx = hero.x + Math.sin(hero.aim) * 0.7, tz = hero.z + Math.cos(hero.aim) * 0.7;
   for (let i = 0; i < 22; i++) { const a = hero.aim + fx.r(-1.1, 1.1), v = fx.r(1.5, 4.5); part(PK.ember, tx, 1.15, tz, Math.sin(a) * v, fx.r(0.2, 1.4), Math.cos(a) * v, fx.r(0.4, 0.8), fx.r(0.05, 0.1), 3, 1.3, 0.25); }
-  for (const m of mons) if (!m.dead && !(m.frz > 0) && (m.kind === 'rat' || m.kind === 'slime') && dist(m, hero) < R && Math.abs(angDiff(hero.aim, Math.atan2(m.x - hero.x, m.z - hero.z))) < 1.4) { m.state = 'flee'; m.t = 0; m.fleeT = 0.8 + fx() * 0.4; m.scared = 1; const d = dist(m, hero) || 1; m.kx += (m.x - hero.x) / d * 3.5; m.kz += (m.z - hero.z) / d * 3.5; if (m.kind === 'rat') snd('squeal', 0.6, m); }
+  for (const m of mons) if (!m.dead && !(m.frz > 0) && (m.kind === 'rat' || m.kind === 'slime' || m.kind === 'bat') && dist(m, hero) < R && Math.abs(angDiff(hero.aim, Math.atan2(m.x - hero.x, m.z - hero.z))) < 1.4) { m.state = 'flee'; m.t = 0; m.fleeT = 0.8 + fx() * 0.4; m.scared = 1; const d = dist(m, hero) || 1; m.kx += (m.x - hero.x) / d * 3.5; m.kz += (m.z - hero.z) / d * 3.5; if (m.kind === 'rat') snd('squeal', 0.6, m); else if (m.kind === 'bat') snd('bat', 0.6, m); }
 }
 function smash(b) {
   b.alive = false; b.m.setMatrixAt(b.i, ZERO); b.m.instanceMatrix.needsUpdate = true; L.block[L.id(b.x, b.z)] = 0; snd('crate', 0.9, b); pause(0.035); shake(0.06); Bot.progress();
@@ -202,32 +219,42 @@ function hurtHero(dmg, sx, sz, kb = 5) {
 }
 
 // ---------------------------------------------------------------- hits, blocks, kills
-// true when the blow lands. frozen foes take double from fire and shatter the cold onto their neighbours
+// true when the blow lands. frozen foes take double from fire (2.5x thermal shock on stone golems) and shatter the cold onto their neighbours
 function hitMon(m, dmg, nx, nz, kb, heavy, trap = false, el = '') {
   if (m.dead) return false; const front = Math.abs(angDiff(m.a, Math.atan2(-nx, -nz))) < 1.05;
   if (m.kind === 'skel' && !trap && front && m.guard && !heavy && !(m.frz > 0)) { // shield up: the blow rings off
     m.kx += nx * 1.6; m.kz += nz * 1.6; m.blockT = 0.22; snd('clank', 0.9, m); pause(0.03); burst(PK.spark, 9, m.x - nx * 0.35, 0.95, m.z - nz * 0.35, 2.2, 2.2, 0.32, 0.06, SPARK, -nx * 2, -nz * 2); return false;
   }
-  if (el === 'fire' && m.frz > 0) { dmg *= 2; heavy = true; m.frz = 0; Game.melts = (Game.melts || 0) + 1; snd('shatter', 1, m); pause(0.06); burst(PK.puff, 16, m.x, 0.7, m.z, 1.7, 1.8, 0.9, 0.13, STEAM); burst(PK.chip, 18, m.x, 0.7, m.z, 3, 3.2, 0.8, 0.09, [0.55, 1.0, 1.4]); rings.push({ x: m.x, z: m.z, r: 1.5, t: 0, ice: true }); for (const o of mons) if (o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) < 1.5 + o.r) o.slow = Math.max(o.slow || 0, 1.5); }
-  if (el === 'ice') { m.slow = Math.max(m.slow || 0, 1.8); m.chill = (m.chillT > Game.t ? m.chill : 0) + (heavy ? 2 : 1); m.chillT = Game.t + 2.5; if (m.chill >= 2 && !m.boss) { if (!(m.frz > 0)) snd('freeze', 0.5, m); m.frz = 2.2; m.chill = 0; m.zone = null; } else if (heavy) m.slow = 3; }
+  if (el === 'fire' && m.frz > 0) { dmg *= m.kind === 'golem' ? 2.5 : 2; heavy = true; m.frz = 0; Game.melts = (Game.melts || 0) + 1; snd('shatter', 1, m); pause(0.06); burst(PK.puff, 16, m.x, 0.7, m.z, 1.7, 1.8, 0.9, 0.13, STEAM); burst(PK.chip, 18, m.x, 0.7, m.z, 3, 3.2, 0.8, 0.09, [0.55, 1.0, 1.4]); rings.push({ x: m.x, z: m.z, r: 1.5, t: 0, ice: true }); if (m.kind === 'golem') for (let i = 0; i < 3; i++) Piles.stone.add(m.x, 0.8, m.z, nx * 2 + fx.r(-1.5, 1.5), 3.4, nz * 2 + fx.r(-1.5, 1.5), 0.85); for (const o of mons) if (o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) < 1.5 + o.r) o.slow = Math.max(o.slow || 0, 1.5); }
+  if (el === 'ice') { m.slow = Math.max(m.slow || 0, 1.8); m.chill = (m.chillT > Game.t ? m.chill : 0) + (heavy ? 2 : 1); m.chillT = Game.t + 2.5; const need = m.kind === 'bat' ? 1 : 2; if (m.chill >= need && !m.boss) { if (!(m.frz > 0)) snd('freeze', 0.5, m); m.frz = m.kind === 'bat' ? 1.9 : 2.2; m.chill = 0; m.zone = null; } else if (heavy) m.slow = 3; }
   m.hp -= dmg; m.flash = 1; m.awake = true; m.hitT = 0; Bot.progress(); alert(m);
-  const w = m.boss ? 0.12 : 1; m.kx += nx * kb * w; m.kz += nz * kb * w; const y = m.kind === 'rat' ? 0.35 : m.kind === 'slime' ? 0.4 : m.boss ? 1.4 : 0.95;
+  const w = m.boss ? 0.12 : m.kind === 'golem' ? 0.32 : 1; m.kx += nx * kb * w; m.kz += nz * kb * w; const y = m.kind === 'rat' ? 0.35 : m.kind === 'slime' ? 0.4 : m.kind === 'bat' ? 0.35 + m.air : m.boss ? 1.4 : 0.95;
   snd('hit', heavy ? 0.9 : 0.6, m); pause(heavy ? 0.055 : 0.022); shake(heavy ? 0.12 : 0.045);
   burst(PK.spark, heavy ? 14 : 8, m.x - nx * m.r * 0.7, y, m.z - nz * m.r * 0.7, 2.6, 2.4, 0.28, 0.07, SPARK, nx * 3, nz * 3);
-  if (m.kind === 'slime' || m.kind === 'ooze') { burst(PK.drop, 12, m.x, y, m.z, 1.9, 2.8, 0.7, 0.09, GOO, nx * 2, nz * 2); snd('slime', 0.8, m); } else if (m.kind === 'rat') { burst(PK.drop, 7, m.x, y, m.z, 1.4, 2, 0.5, 0.07, BLOOD, nx * 2, nz * 2); snd('squeal', 0.7, m); } else { burst(PK.chip, 9, m.x, y, m.z, 1.8, 2.6, 0.8, 0.08, CHIP, nx * 2, nz * 2); snd('bone', 0.5, m); if (fx() < 0.4) Piles.bone.add(m.x, y, m.z, nx * 2 + fx.r(-1, 1), 3, nz * 2 + fx.r(-1, 1), 0.7); }
+  if (m.kind === 'slime' || m.kind === 'ooze') { burst(PK.drop, 12, m.x, y, m.z, 1.9, 2.8, 0.7, 0.09, GOO, nx * 2, nz * 2); snd('slime', 0.8, m); }
+  else if (m.kind === 'rat') { burst(PK.drop, 7, m.x, y, m.z, 1.4, 2, 0.5, 0.07, BLOOD, nx * 2, nz * 2); snd('squeal', 0.7, m); }
+  else if (m.kind === 'bat') { burst(PK.drop, 7, m.x, y, m.z, 1.4, 1.8, 0.5, 0.07, BLOOD, nx * 2, nz * 2); snd('bat', 0.7, m); }
+  else if (m.kind === 'golem') { burst(PK.chip, 12, m.x, y, m.z, 2.2, 2.6, 0.8, 0.08, CHIP, nx * 2, nz * 2); snd('clank', 0.55, m); if (fx() < 0.45) Piles.stone.add(m.x, y, m.z, nx * 2 + fx.r(-1, 1), 3, nz * 2 + fx.r(-1, 1), 0.7); }
+  else if (m.kind === 'mage' || m.kind === 'lich') { burst(PK.spark, 10, m.x, y, m.z, 2.0, 2.4, 0.45, 0.07, HEX, nx * 2, nz * 2); snd('bone', 0.45, m); }
+  else { burst(PK.chip, 9, m.x, y, m.z, 1.8, 2.6, 0.8, 0.08, CHIP, nx * 2, nz * 2); snd('bone', 0.5, m); if (fx() < 0.4) Piles.bone.add(m.x, y, m.z, nx * 2 + fx.r(-1, 1), 3, nz * 2 + fx.r(-1, 1), 0.7); }
   if (m.hp <= 0) { kill(m, nx, nz, heavy); return true; }
   if (m.kind === 'slime' && m.size > 0.75) { split(m, nx, nz); return true; }
-  if (m.boss) { m.stag = (m.stag || 0) + dmg; if (heavy && m.stag > m.maxHp * 0.16 && m.state !== 'leap' && m.state !== 'charge') { m.stag = 0; m.state = 'stun'; m.t = 0; m.stunT = 0.7; } return true; }
+  if (m.boss) { m.stag = (m.stag || 0) + dmg; if (heavy && m.stag > m.maxHp * 0.16 && m.state !== 'leap' && m.state !== 'charge') { m.stag = 0; m.state = 'stun'; m.t = 0; m.stunT = 0.7; m.zone = null; } return true; }
   if (m.kind === 'skel') { if (m.guard && heavy) snd('clank', 0.7, m); m.guard = false; m.state = 'stun'; m.t = 0; m.stunT = heavy ? 0.7 : 0.26; }
+  else if (m.kind === 'mage') { const broke = m.state === 'cast'; if (broke) { rings.push({ x: m.x, z: m.z, r: 0.95, t: 0, col: 2 }); burst(PK.spark, 12, m.x, 1.0, m.z, 2.2, 2.2, 0.4, 0.07, HEX); } m.state = 'stun'; m.t = 0; m.stunT = heavy ? 0.65 : broke ? 0.52 : 0.22; }
+  else if (m.kind === 'golem' && heavy) { m.state = 'stun'; m.t = 0; m.stunT = 0.55; m.zone = null; }
   return true;
 }
 function kill(m, nx = 0, nz = 0, heavy = false) {
-  if (m.dead) return; m.dead = true; Game.slain++; Bot.progress(); const v = heavy ? 5 : 3.4, k = Game.depth, th = (p, y, s, n) => { for (let i = 0; i < n; i++) p.add(m.x + fx.r(-0.15, 0.15), y * (0.4 + fx()), m.z + fx.r(-0.15, 0.15), nx * v * fx.r(0.3, 1) + fx.r(-1.7, 1.7), fx.r(1.6, 4.6), nz * v * fx.r(0.3, 1) + fx.r(-1.7, 1.7), s * fx.r(0.75, 1.15)); };
+  if (m.dead) return; m.dead = true; m.zone = null; Game.slain++; Bot.progress(); const v = heavy ? 5 : 3.4, k = Game.depth, th = (p, y, s, n) => { for (let i = 0; i < n; i++) p.add(m.x + fx.r(-0.15, 0.15), y * (0.4 + fx()), m.z + fx.r(-0.15, 0.15), nx * v * fx.r(0.3, 1) + fx.r(-1.7, 1.7), fx.r(1.6, 4.6), nz * v * fx.r(0.3, 1) + fx.r(-1.7, 1.7), s * fx.r(0.75, 1.15)); };
   let gold = 1;
   if (m.kind === 'skel') { th(Piles.bone, 1, 1, 9); th(Piles.skull, 1.4, 1, 1); snd('bone', 1, m); burst(PK.chip, 16, m.x, 0.8, m.z, 2.4, 3, 0.9, 0.08, CHIP, nx * 2, nz * 2); gold = rnd.i(3, 5); }
   else if (m.kind === 'rat') { th(Piles.meat, 0.3, 1, 3); stain(m.x, m.z, 0.42, false); gold = rnd.i(1, 2); }
+  else if (m.kind === 'bat') { th(Piles.meat, 0.4 + m.air, 0.9, 3); stain(m.x, m.z, 0.38, false); snd('bat', 0.85, m); gold = rnd.i(2, 3); }
   else if (m.kind === 'slime') { th(Piles.goo, 0.4, 0.6 + m.size * 0.5, m.size > 0.75 ? 8 : 5); stain(m.x, m.z, 0.7 * m.size, true); snd('slime', 1, m); gold = m.size > 0.75 ? 3 : rnd.i(1, 2); }
-  else { th(m.kind === 'warden' ? Piles.bone : Piles.goo, 1.6, 1.5, 30); if (m.kind === 'warden') th(Piles.skull, 2, 1.6, 2); else stain(m.x, m.z, 2, true); snd('roar', 1); snd('bone', 1); shake(0.42); pause(0.24); burst(PK.spark, 40, m.x, 1.3, m.z, 5, 5, 0.7, 0.09, SPARK); gold = 26 + k * 4; dropItem('key', m.x, m.z, 1.2); dropItem('potion', m.x, m.z, 1); for (const o of mons) if (!o.dead && !o.boss) { o.state = 'flee'; o.t = 0; o.fleeT = 2; } }
+  else if (m.kind === 'mage') { th(Piles.bone, 0.9, 0.9, 6); th(Piles.skull, 1.3, 1, 1); snd('hex', 0.75, m); rings.push({ x: m.x, z: m.z, r: 1.3, t: 0, col: 2 }); glow.hex.x = m.x; glow.hex.z = m.z; glow.hex.k = 1.1; burst(PK.spark, 18, m.x, 0.9, m.z, 2.6, 3, 0.65, 0.08, HEX, nx * 2, nz * 2); gold = rnd.i(4, 6); }
+  else if (m.kind === 'golem') { th(Piles.stone, 0.8, 1.1, 10); snd('slam', 0.55, m); rings.push({ x: m.x, z: m.z, r: 1.5, t: 0, col: 0 }); burst(PK.chip, 24, m.x, 0.8, m.z, 2.8, 3.4, 0.9, 0.09, CHIP, nx * 2, nz * 2); gold = rnd.i(5, 8); }
+  else { th(m.kind === 'ooze' ? Piles.goo : Piles.bone, 1.6, 1.5, 30); if (m.kind !== 'ooze') th(Piles.skull, 2, 1.6, 2); else stain(m.x, m.z, 2, true); if (m.kind === 'lich') { rings.push({ x: m.x, z: m.z, r: 3.4, t: 0, col: 2 }); glow.hex.x = m.x; glow.hex.z = m.z; glow.hex.k = 2.0; burst(PK.spark, 44, m.x, 1.3, m.z, 5.5, 5, 0.9, 0.1, HEX); } snd('roar', 1); snd('bone', 1); shake(0.42); pause(0.24); burst(PK.spark, 40, m.x, 1.3, m.z, 5, 5, 0.7, 0.09, SPARK); gold = 26 + k * 4; dropItem('key', m.x, m.z, 1.2); dropItem('potion', m.x, m.z, 1); for (const o of mons) if (!o.dead && !o.boss) { o.state = 'flee'; o.t = 0; o.fleeT = 2; } }
   coins(Math.round(gold * (1 + (k - 1) * 0.1)), m.x, m.z, 0.6); if (!m.boss && rnd.ch(0.022)) dropItem('potion', m.x, m.z);
   if (heavy) shake(0.16);
 }

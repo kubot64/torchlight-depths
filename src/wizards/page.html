@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Torchlight Depths: Two Wizards</title>
+<meta name="claude:search" content="A self-playing 3D dungeon action game in the browser. Two wizards, one of fire and one of ice, fight skeletons, rats and slimes together: ice freezes, fire shatters the frozen. They find keys, buy upgrades at a shrine, help each other up and descend forever. Dark, torch-lit, isometric pixel look; steer one of them with keys, gamepad or touch. An action roguelike dungeon crawler.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#020305;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;left:0;top:0;display:block;image-rendering:pixelated}
+#hud{pointer-events:none}
+#snd{position:fixed;right:0;bottom:0;margin:0;padding:12px;min-width:44px;min-height:44px;border:0;background:none;color:inherit;cursor:pointer;opacity:.8;line-height:0}
+#snd canvas{position:static;pointer-events:none;margin-left:auto}
+#snd:focus-visible{outline:2px solid #e8a24a;outline-offset:-4px}
+#fail{position:fixed;inset:0;display:none;place-items:center;color:#c9b89a;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Torchlight Depths: Two Wizards, a self-playing dungeon game"></canvas>
+<canvas id="hud" aria-hidden="true"></canvas>
+<button id="snd" aria-label="Sound"><canvas id="sndc"></canvas></button>
+<div id="fail">This game needs WebGL 2, which this browser does not offer.</div>
+<script>
+/*THREE*/
+</script>
+<script>
+(() => {
+'use strict';
+if (!document.createElement('canvas').getContext('webgl2')) { document.getElementById('fail').style.display = 'grid'; return; }
+/*GAME*/
+})();
+</script>
+</body>
+</html>

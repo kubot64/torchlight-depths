@@ -1,0 +1,18 @@
+{
+  "name": "torchlight-depths",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A torch-lit 3D dungeon that plays itself, in one HTML file",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node tests/all.cjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "esbuild": "0.28.2",
+    "gl": "10.0.0-rc.3",
+    "jsdom": "31.3.0",
+    "three": "0.188.0"
+  }
+}

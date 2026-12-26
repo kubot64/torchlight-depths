@@ -195,18 +195,22 @@ function furnishCorridor(L, C, r) {
 }
 
 function populate(L, r) {
-  const d = L.depth, mix = { halls: ['skel', 'rats', 'skel', 'slime', 'rats'], cells: ['slime', 'rats', 'slime', 'skel'], crypt: ['skel', 'skel', 'rats', 'skel', 'slime'], forge: ['slime', 'skel', 'rats', 'skel'] }[L.th.name];
+  const d = L.depth, mix = { halls: ['skel', 'rats', 'bats', 'mage', 'slime', 'golem'], cells: ['slime', 'bats', 'rats', 'golem', 'skel', 'mage'], crypt: ['skel', 'mage', 'bats', 'rats', 'golem', 'slime'], forge: ['golem', 'slime', 'mage', 'skel', 'bats', 'rats'] }[L.th.name];
   const open = (R, far) => { for (let t = 0; t < 60; t++) { const x = r.i(R.x0 + 1, R.x1 - 1), z = r.i(R.z0 + 1, R.z1 - 1), i = L.id(x, z); if (L.block[i] || L.trap[i]) continue; if (far && Math.hypot(x - R.cx, z - R.cz) < 2.5 && t < 30) continue; return [x, z]; } return null; };
   const put = (kind, R, o = {}) => { const c = o.at || open(R, R === L.start); if (c) L.spawns.push({ kind, x: c[0] + r.r(-0.2, 0.2), z: c[1] + r.r(-0.2, 0.2), room: R.i, ...o }); return c; };
   L.rooms.forEach((R, k) => {
-    if (R.kind === 'key' && L.boss) { put(Math.floor(d / 3) % 2 ? 'warden' : 'ooze', R, { at: [Math.round(R.cx), Math.round(R.cz) - 1] }); put(r.pick(['rat', 'skel']), R); return; }
-    let budget = R === L.start ? 3.6 + d * 0.5 : R.kind === 'exit' ? 2.8 + d * 0.35 : 6.6 + d * 1.0; budget = Math.min(budget, 14);
-    let t = r.i(0, 4) + k; if (d === 1) { t = [1, 0, 3, 1][k % 4]; }
+    if (R.kind === 'key' && L.boss) { const bk = ['warden', 'ooze', 'lich'][(Math.floor(d / 3) - 1) % 3]; put(bk, R, { at: [Math.round(R.cx), Math.round(R.cz) - 1] }); for (const g of bk === 'warden' ? ['skel', 'bat'] : bk === 'ooze' ? ['slime', 'bat'] : ['mage', 'bat']) put(g, R); return; }
+    let budget = R === L.start ? 3.6 + d * 0.5 : R.kind === 'exit' ? 2.9 + d * 0.35 : 6.8 + d * 0.95; budget = Math.min(budget, 14.5);
+    let t = r.i(0, 5) + k, first = true; if (d === 1) { t = [1, 0, 4, 2][k % 4]; }
     while (budget > 0) {
-      const w = d === 1 && k < 4 && budget > 2.4 ? ['rats', 'skel', 'slime', 'rats'][k] : mix[t++ % mix.length];
+      const w = d === 1 && k < 4 && first ? ['bats', 'mage', 'golem', 'skel'][k] : mix[t++ % mix.length]; first = false;
       if (w === 'rats') { const c = put('rat', R); if (c) for (let q = 1, n = Math.min(4, 2 + (d > 2) + r.i(0, 1)); q < n; q++) put('rat', R, { at: [c[0] + r.r(-0.4, 0.4), c[1] + r.r(-0.4, 0.4)] }); budget -= 1.7; }
-      else if (w === 'skel') { put('skel', R); budget -= 1.35; } else { put('slime', R); budget -= 1.35; }
+      else if (w === 'bats') { const c = put('bat', R); if (c) for (let q = 1, n = Math.min(3, 2 + (d > 2) + r.i(0, 1)); q < n; q++) put('bat', R, { at: [c[0] + r.r(-0.4, 0.4), c[1] + r.r(-0.4, 0.4)] }); budget -= 1.8; }
+      else if (w === 'skel') { put('skel', R); budget -= 1.35; }
+      else if (w === 'slime') { put('slime', R); budget -= 1.35; }
+      else if (w === 'mage') { put('mage', R); budget -= 1.65; }
+      else { put('golem', R); budget -= 2.2; }
     }
   });
-  for (const C of L.corr) if (r.ch(0.85)) { const m = Math.round((C.s + C.e) / 2), kind = r.pick(['rat', 'rat', 'slime']); for (let q = 0; q < (kind === 'rat' ? 2 : 1); q++) L.spawns.push({ kind, x: C.hor ? m + q : C.k + q, z: C.hor ? C.k + q : m + q, room: C.i }); }
+  for (const C of L.corr) if (r.ch(0.88)) { const m = Math.round((C.s + C.e) / 2), kind = r.pick(['rat', 'bat', 'slime', 'mage']); for (let q = 0; q < (kind === 'rat' || kind === 'bat' ? 2 : 1); q++) L.spawns.push({ kind, x: C.hor ? m + q : C.k + q, z: C.hor ? C.k + q : m + q, room: C.i }); }
 }

@@ -81,8 +81,10 @@ function frameFx(dt) { // everything that only needs to look right
   iceLight.position.set(ti.x - camF.x * 0.25, Math.max(0.5, ti.y + 0.3), ti.z - camF.z * 0.25); iceLight.intensity = (3.6 + lv * 0.45 + C0.flare * 3 + 0.25 * Math.sin(T * 2.3)) * C0.dim; iceLight.distance = 7.5 + lv * 0.5;
   // spells light up what they fly past
   for (const [k, l] of [['fire', spellFire], ['ice', spellIce]]) { const g = glow[k]; g.k = Math.max(0, g.k - dt * 3.4); const b = bolts.filter(q => q.kind === k).pop(); if (b && g.k < 0.6) { l.position.set(b.x, b.y + 0.5, b.z); l.intensity = b.big ? 3.6 : 2.2; } else { l.position.set(g.x, 1.1, g.z); l.intensity = g.k * 3.6; } }
+  { const g = glow.hex; g.k = Math.max(0, g.k - dt * 3.4); const b = ebolts[ebolts.length - 1]; if (b && g.k < 0.65) { spellHex.position.set(b.x, b.y + 0.45, b.z); spellHex.intensity = b.big ? 3.2 : 2.0; } else { spellHex.position.set(g.x, 1.1, g.z); spellHex.intensity = g.k * 3.2; } }
   let n = 0; flA.setXYZW(n, tip.x, tip.y - 0.05, tip.z, sz); flB.setXYZW(n++, clamp(-(F.vx * camR.x + F.vz * camR.z) * 0.09, -0.5, 0.5), 0, 0, 0.13);
-  for (const b of bolts) if (b.kind === 'fire' && n < NFL - 40) { flA.setXYZW(n, b.x, b.y, b.z, b.big ? 1.35 : 0.72); flB.setXYZW(n++, 0, 0, 2, b.seed); }
+  for (const b of bolts) if (b.kind === 'fire' && n < NFL - 44) { flA.setXYZW(n, b.x, b.y, b.z, b.big ? 1.35 : 0.72); flB.setXYZW(n++, 0, 0, 2, b.seed); }
+  for (const b of ebolts) if (n < NFL - 36) { flA.setXYZW(n, b.x, b.y, b.z, b.big ? 1.15 : 0.78); flB.setXYZW(n++, 0, 0, 3, b.seed); }
   let sn = 0; for (const b of bolts) if (b.kind === 'ice' && sn < 70) shards.setMatrixAt(sn++, _m.compose(_p.set(b.x, b.y, b.z), _q.setFromEuler(_e.set(0, b.a, b.t * 9, 'YXZ')), _s.setScalar(b.big ? 2 : 1.15)));
   for (const m of mons) if (m.frz > 0) for (let i = 0; i < 5 && sn < 70; i++) { const a = i * 1.257 + m.x * 7, q = m.r * 0.95, k = Math.min(1, m.frz * 4); shards.setMatrixAt(sn++, _m.compose(_p.set(m.x + Math.sin(a) * q, 0.12, m.z + Math.cos(a) * q), _q.setFromEuler(_e.set(-R90 + 0.35, a, 0, 'YXZ')), _s.setScalar((0.9 + (i % 3) * 0.35) * k * (0.7 + m.r)))); } shards.count = sn; shards.instanceMatrix.needsUpdate = true;
   const vis = []; for (const f of L.flames) { const d = Math.hypot(f.x - view.focus.x, f.z - view.focus.z); if (d > 21) continue; vis.push([d, f]); if (n < NFL) { flA.setXYZW(n, f.x, f.y, f.z, f.s); flB.setXYZW(n++, 0, 0, f.col, (f.x * 0.37 + f.z * 0.71) % 1); } }
@@ -92,7 +94,7 @@ function frameFx(dt) { // everything that only needs to look right
   if (up(C0) && fx() < dt * 9) part(PK.dust, ti.x + fx.r(-0.15, 0.15), ti.y + fx.r(-0.1, 0.1), ti.z + fx.r(-0.15, 0.15), fx.r(-0.1, 0.1), -0.35, fx.r(-0.1, 0.1), 1.1, 0.05, 0.6, 1.3, 2.4); dustT += dt * 22; while (dustT > 1) { dustT--; dust(); } stepParticles(dt); partU.uTexel.value = view.lh / view.h;
   for (const A of arcs) if (A.m.visible) { A.t += dt; const p = A.t / A.d; if (p >= 1) A.m.visible = false; else A.m.material.uniforms.p.value = p; }
   markN = 0; for (const s of stains) { s.t += dt; mark(1, s.x, s.z, s.s * Math.min(1, 0.5 + s.t * 4), s.k, clamp((24 - s.t) / 3, 0, 1) * 0.62, s.k); } for (let i = stains.length - 1; i >= 0; i--) if (stains[i].t > 24) stains.splice(i, 1);
-  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = r.t / 0.4; if (k >= 1) { rings.splice(i, 1); continue; } mark(4, r.x, r.z, r.r * (0.35 + 0.65 * Math.sqrt(k)), 0, (1 - k) * 0.9, r.ice ? 1 : 0); }
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = r.t / 0.4; if (k >= 1) { rings.splice(i, 1); continue; } mark(4, r.x, r.z, r.r * (0.35 + 0.65 * Math.sqrt(k)), 0, (1 - k) * 0.9, r.col ?? (r.ice ? 1 : 0)); }
   for (const q of party) { mark(0, q.x, q.z, 0.52, 0, 0.62); if (q.state === 'down') mark(4, q.x, q.z, 0.75, 0, 0.35 + 0.6 * q.rev, q.id); } if (Game.mode === 'player' && up(h)) mark(4, h.x, h.z, 0.52, 0, 0.5, h.id); for (const m of mons) { if (dist(m, h) > 22) continue; mark(0, m.x, m.z, m.r * 1.55 * (1 - Math.min(0.4, m.air * 0.25)), 0, 0.6 * (1 - Math.min(0.5, m.air * 0.2))); const Z = m.zone; if (Z) { if (Z.type === 'c') mark(2, Z.x, Z.z, Z.r, 0, clamp(Z.k, 0, 1)); else mark(3, Z.x, Z.z, Z.len, Z.a, clamp(Z.k, 0, 1), 0, Z.w); } }
   for (const b of L.breaks) if (b.alive && markN < NM - 4 && dist(b, h) < 16) mark(0, b.x, b.z, 0.6, 0, 0.5); markGeo.instanceCount = markN; mkA.needsUpdate = mkB.needsUpdate = true;
   postMat.uniforms.uHurt.value = Game.hurt; postMat.uniforms.uFade.value = 1 - Game.fade;
@@ -120,13 +122,13 @@ window.__game = {
     switch (name) {
       case 'step': { const n = Math.round((a.seconds || 1) * 60); for (let i = 0; i < n; i++) { Game.real += STEP; if (Game.stop > 0) Game.stop -= STEP; else tick(STEP); if (a.fx !== false && i % 2 === 0) frameFx(STEP * 2); } break; }
       case 'newRun': startRun(a.seed ?? 1); break; case 'depth': enterDepth(a.depth || Game.depth + 1); break; case 'gold': Game.gold += a.amount ?? 100; break; case 'hp': party.forEach(q => { q.hp = a.hp ?? q.maxHp; }); break; case 'god': Game.god = a.on !== false; break;
-      case 'key': hero.key = true; break; case 'hurt': { const q = a.who === undefined ? lead : party[a.who]; q.inv = 0; as(q, () => hurtHero(a.amount ?? 1, q.x + 1, q.z)); break; } case 'swap': swap(); break; case 'spawn': { const m = spawn(a.kind || 'skel', hero.x + (a.dx ?? 2), hero.z + (a.dz ?? 0), 0); m.awake = true; break; } case 'clear': mons.forEach(m => m.rig.free()); mons = []; break;
+      case 'key': hero.key = true; break; case 'hurt': { const q = a.who === undefined ? lead : party[a.who]; q.inv = 0; as(q, () => hurtHero(a.amount ?? 1, q.x + 1, q.z)); break; } case 'swap': swap(); break; case 'spawn': { const m = spawn(a.kind || 'skel', hero.x + (a.dx ?? 2), hero.z + (a.dz ?? 0), 0); m.awake = true; break; } case 'clear': mons.forEach(m => m.rig.free()); mons = []; ebolts = []; break;
       case 'teleport': lead.x = a.x; lead.z = a.z; collide(lead); { const o = mate(lead); o.x = a.x + 0.8; o.z = a.z; settle(o); } break; case 'takeover': takeOver(); break; case 'release': Game.mode = 'attract'; In.ext = null; Bot.newLevel(); break; case 'input': takeOver(); In.ext = { sx: a.x || 0, sy: a.y || 0, attack: !!a.attack, dodge: !!a.dodge, potion: !!a.potion, once: true, until: Game.real + (a.seconds || 0.2) }; break;
       default: return { error: 'unknown action ' + name };
     } return this.state();
   },
 };
-Object.defineProperty(window.__game, '_', { value: { get L() { return L; }, get hero() { return lead; }, party, bots, get bolts() { return bolts; }, Game, Bot, camera, get mons() { return mons; }, get items() { return items; }, renderer, view, clearLine, cellOf, blockedCell, Snd, torchLight, U } });
+Object.defineProperty(window.__game, '_', { value: { get L() { return L; }, get hero() { return lead; }, party, bots, get bolts() { return bolts; }, get ebolts() { return ebolts; }, Game, Bot, camera, get mons() { return mons; }, get items() { return items; }, renderer, view, clearLine, cellOf, blockedCell, Snd, torchLight, U } });
 
 const qs = new URLSearchParams(location.search); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
 document.addEventListener('visibilitychange', () => { prev = 0; });

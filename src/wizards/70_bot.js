@@ -39,15 +39,22 @@ const makeBot = n => ({
   escape(foes, bias = null) { let best = 0, bs = -1e9; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, sx = Math.sin(a), cz = Math.cos(a); let len = 0; while (len < 2.7 && clearLine(hero.x, hero.z, hero.x + sx * (len + 0.45), hero.z + cz * (len + 0.45), 0.31, true, true)) len += 0.45; let s = Math.min(len, 2.7) * 1.3; const x = hero.x + sx * len, z = hero.z + cz * len; for (const m of foes) s += Math.min(3, Math.hypot(x - m.x, z - m.z) - m.r) * 0.55; for (const m of mons) if (m.zone && inZone(m.zone, x, z, 0.2)) s -= 6; if (bias !== null) s -= Math.abs(angDiff(a, bias)) * 0.8; s += this.r() * 0.35; if (s > bs) { bs = s; best = a; } } return best; },
   // read the wind-ups: step out, roll through, or strike first
   avoid(I) {
-    const h = hero, can = h.state === 'move' || h.state === 'attack' && h.t > ATK[h.combo].end; const low = h.hp <= h.maxHp * 0.35;
+    const h = hero, pk = 'p' + this.n, can = h.state === 'move' || h.state === 'attack' && h.t > ATK[h.combo].end;
     for (const m of mons) if (!m.dead && m.zone && inZone(m.zone, h.x, h.z, 0.35)) {
-      const Z = m.zone; if (m.plan === undefined || Z.k < 0.08) m.plan = this.r() < 0.8 ? 'dodge' : 'miss'; if (Z.k < 0.22 || m.plan === 'miss') continue;
-      let a; if (Z.type === 'c') { a = Math.atan2(h.x - Z.x, h.z - Z.z); } else { const s = Math.sign((h.x - Z.x) * Math.cos(Z.a) - (h.z - Z.z) * Math.sin(Z.a)) || 1; a = Z.a + s * R90; } a = this.escape([m], a); I.mx = Math.sin(a); I.mz = Math.cos(a); if (Z.left < 0.3 && h.rollCd <= 0 && can) I.dodge = true; this.fighting = m.kind; return true;
+      const Z = m.zone; if (m[pk] === undefined || Z.k < 0.08) m[pk] = this.r() < 0.84 ? 'dodge' : 'miss'; if (Z.k < 0.2 || m[pk] === 'miss') continue;
+      let a; if (Z.type === 'c') { a = Math.atan2(h.x - Z.x, h.z - Z.z); } else { const s = Math.sign((h.x - Z.x) * Math.cos(Z.a) - (h.z - Z.z) * Math.sin(Z.a)) || 1; a = Z.a + s * R90; } a = this.escape([m], a); I.mx = Math.sin(a); I.mz = Math.cos(a); if (Z.left < 0.32 && h.rollCd <= 0 && can) I.dodge = true; this.fighting = m.kind; return true;
+    }
+    for (const b of ebolts) {
+      const dx = h.x - b.x, dz = h.z - b.z, sp = Math.hypot(b.vx, b.vz) || 1, nx = b.vx / sp, nz = b.vz / sp, f = dx * nx + dz * nz, side = dx * nz - dz * nx;
+      if (f > -0.2 && f < 2.8 && Math.abs(side) < h.r + b.r + 0.45) {
+        const s = Math.sign(side) || this.side, a = this.escape([], Math.atan2(nz * s, -nx * s));
+        I.mx = Math.sin(a); I.mz = Math.cos(a); if (f < 1.5 && can && h.rollCd <= 0) I.dodge = true; this.fighting = 'hex'; return true;
+      }
     }
     for (const m of mons) {
       if (m.dead || !m.awake || m.frz > 0) continue; const d = dist(m, h);
-      if (m.kind === 'skel' && m.state === 'wind' && d < 2.1 && m.tgt === h) { if (m.t < 0.05 || !m.plan) m.plan = this.r() < 0.8 ? 'dodge' : 'miss'; const left = m.windT - m.t; if (m.plan === 'dodge' && left < 0.2 && can && h.rollCd <= 0) { const a = this.escape([m], Math.atan2(h.x - m.x, h.z - m.z)); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; m.plan = 'miss'; return true; } }
-      else if (m.kind === 'rat' && m.state === 'dart' && !m.hitDone && d < 1.9 && m.tgt === h) { if (m.t < 0.05 || !m.plan) m.plan = this.r() < 0.42 ? 'dodge' : 'miss'; if (m.plan === 'dodge' && can && h.rollCd <= 0) { const a = this.escape([m], m.a + this.side * 1.4); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; m.plan = 'miss'; return true; } }
+      if (m.kind === 'skel' && m.state === 'wind' && d < 2.1 && m.tgt === h) { if (m.t < 0.05 || !m[pk]) m[pk] = this.r() < 0.8 ? 'dodge' : 'miss'; const left = m.windT - m.t; if (m[pk] === 'dodge' && left < 0.2 && can && h.rollCd <= 0) { const a = this.escape([m], Math.atan2(h.x - m.x, h.z - m.z)); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; m[pk] = 'miss'; return true; } }
+      else if ((m.kind === 'rat' && m.state === 'dart' || m.kind === 'bat' && m.state === 'swoop') && !m.hitDone && d < 2.0 && m.tgt === h) { if (m.t < 0.05 || !m[pk]) m[pk] = this.r() < 0.48 ? 'dodge' : 'miss'; if (m[pk] === 'dodge' && can && h.rollCd <= 0) { const a = this.escape([m], m.a + this.side * 1.4); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; m[pk] = 'miss'; return true; } }
       else if (m.boss && m.state === 'charge' && d < 3 && can && h.rollCd <= 0) { const a = this.escape([m], m.a + this.side * R90); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; return true; }
     }
     return false;
@@ -56,9 +63,9 @@ const makeBot = n => ({
   // keep a spell's distance, cast in sight, back away from anything close. fire goes for what ice has frozen
   fight(I, dt, foes, o) {
     const h = hero, fire = h.kind === 'fire'; let best = null, bs = 1e9;
-    for (const m of foes) { const d = dist(m, h), see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, true); if (!see && d > 6) continue; let s = d + (see ? 0 : 4) - (m === this.target ? 0.9 : 0) + (m.guard && m.tgt === h ? 0.9 : 0) + (m.boss ? 0.5 : 0) - (m.tgt === o && dist(m, o) < 2 ? 0.8 : 0); if (m.frz > 0.25) s += fire ? -4 : 3.5; if (s < bs) { bs = s; best = m; } }
+    for (const m of foes) { const d = dist(m, h), see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, true); if (!see && d > 6) continue; let s = d + (see ? 0 : 4) - (m === this.target ? 0.9 : 0) + (m.guard && m.tgt === h ? 0.9 : 0) + (m.boss ? 0.5 : 0) - (m.tgt === o && dist(m, o) < 2 ? 0.8 : 0) - (see && m.kind === 'mage' ? 0.7 : 0) - (!fire && m.kind === 'golem' && !(m.frz > 0) ? 0.9 : 0); if (m.frz > 0.25) s += fire ? -4 : 3.5; if (s < bs) { bs = s; best = m; } }
     if (!best) return false; const m = this.target = best, d = dist(m, h) - m.r, see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, true); this.fighting = m.kind;
-    const threat = foes.filter(q => !(q.frz > 0.3) && dist(q, h) < 1.5 + q.r), keep = m.boss ? 3.6 : 2.7;
+    const threat = foes.filter(q => !(q.frz > 0.3) && dist(q, h) < 1.5 + q.r), keep = m.boss ? 3.6 : m.kind === 'golem' ? 3.2 : 2.7;
     if (h.state === 'attack') { if (see && d < RANGE) { this.aim(I, m); if (h.t > ATK[h.combo].hit && this.back <= 0) { if (threat.length && this.r.ch(0.12) && h.combo !== 1) { this.back = this.r.r(0.35, 0.7); this.ba = this.escape(foes); } else I.attack = true; } } return true; }
     if (this.back > 0) { const a = this.ba; if (!clearLine(h.x, h.z, h.x + Math.sin(a) * 0.5, h.z + Math.cos(a) * 0.5, 0.29, true, true)) { this.ba = this.escape(foes); } I.mx = Math.sin(this.ba); I.mz = Math.cos(this.ba); return true; }
     if (threat.length >= 2 && h.rollCd <= 0 && this.r.ch(0.07)) { const a = this.escape(foes); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; return true; }

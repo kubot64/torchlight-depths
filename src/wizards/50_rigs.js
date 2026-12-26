@@ -76,15 +76,75 @@ const slimeDef = (boss) => { const J = boss ? [0.30, 0.40, 0.12] : [0.16, 0.40, 
   return rigDef([['body', '', 0, 0, 0]], P); };
 const slDef = slimeDef(false), oozeDef = slimeDef(true);
 
+// ---- giant bat: wider plum wings, bony ribs, fangs, and bright glowing eyes
+const BAT1 = [0.30, 0.18, 0.29], BAT2 = [0.18, 0.11, 0.21], BATB = [0.13, 0.08, 0.12], BEYE = [0.45, 0.14, 0.04];
+const batDef = rigDef([['body', '', 0, 0.28, 0], ['head', 'body', 0, 0.06, 0.19], ['wingL', 'body', 0.14, 0.05, 0.02], ['tipL', 'wingL', 0.40, 0, -0.02], ['wingR', 'body', -0.14, 0.05, 0.02], ['tipR', 'wingR', -0.40, 0, -0.02]], [
+  ['body', ball, 0, 0, 0, 0, 0, 0, 0.17, 0.155, 0.21, BAT1], ['body', cone4, 0, -0.08, -0.17, -R90 * 0.72, 0, 0, 0.09, 0.18, 0.055, BAT2],
+  ['body', box, 0, 0.06, 0.05, 0, 0, 0, 0.22, 0.08, 0.14, BAT2],
+  ['head', ball, 0, 0.02, 0.04, 0, 0, 0, 0.12, 0.11, 0.13, BAT1], ['head', cone4, 0.085, 0.16, 0.02, 0, 0, -0.28, 0.05, 0.16, 0.045, BAT1], ['head', cone4, -0.085, 0.16, 0.02, 0, 0, 0.28, 0.05, 0.16, 0.045, BAT1],
+  ['head', ico, 0.058, 0.045, 0.13, 0, 0, 0, 0.032, 0.032, 0.03, BEYE, 2.6], ['head', ico, -0.058, 0.045, 0.13, 0, 0, 0, 0.032, 0.032, 0.03, BEYE, 2.6],
+  ['head', cone4, 0.04, -0.05, 0.14, Math.PI, 0, 0, 0.02, 0.065, 0.02, BN], ['head', cone4, -0.04, -0.05, 0.14, Math.PI, 0, 0, 0.02, 0.065, 0.02, BN],
+  ['wingL', box, 0.20, 0.035, 0.05, 0, 0, 0, 0.42, 0.034, 0.04, BATB], ['wingL', box, 0.20, -0.01, -0.07, 0, 0, 0, 0.42, 0.024, 0.29, BAT2], ['wingL', cone4, 0.38, 0.06, 0.08, 0.5, 0, -0.2, 0.025, 0.09, 0.025, BN],
+  ['tipL', box, 0.20, 0.01, 0.02, 0, -0.26, 0, 0.42, 0.028, 0.034, BATB], ['tipL', box, 0.19, -0.01, -0.08, 0, -0.24, 0, 0.40, 0.022, 0.26, BAT1], ['tipL', box, 0.16, 0, -0.14, 0, -0.52, 0, 0.34, 0.02, 0.03, BATB],
+  ['wingR', box, -0.20, 0.035, 0.05, 0, 0, 0, 0.42, 0.034, 0.04, BATB], ['wingR', box, -0.20, -0.01, -0.07, 0, 0, 0, 0.42, 0.024, 0.29, BAT2], ['wingR', cone4, -0.38, 0.06, 0.08, 0.5, 0, 0.2, 0.025, 0.09, 0.025, BN],
+  ['tipR', box, -0.20, 0.01, 0.02, 0, 0.26, 0, 0.42, 0.028, 0.034, BATB], ['tipR', box, -0.19, -0.01, -0.08, 0, 0.24, 0, 0.40, 0.022, 0.26, BAT1], ['tipR', box, -0.16, 0, -0.14, 0, 0.52, 0, 0.34, 0.02, 0.03, BATB]]);
+
+// ---- wraith acolyte (mage) & lich lord: floating hooded casters with orbiting arcane shards
+function casterDef(boss) {
+  const R1 = boss ? [0.24, 0.075, 0.26] : [0.18, 0.10, 0.29], R2 = boss ? [0.12, 0.045, 0.17] : [0.10, 0.06, 0.19], TR = boss ? GILT : [0.52, 0.28, 0.72], ORB = boss ? [0.45, 0.24, 0.95] : [0.58, 0.24, 0.92];
+  const P = [
+    ['hips', tap, 0, 0.05, 0, 0, 0, 0, 0.24, 0.28, 0.22, R1], ['skirt', flare, 0, -0.26, 0, Math.PI, 0, 0, 0.31, 0.50, 0.29, R2], ['skirt', box, 0, -0.24, 0.18, -0.12, 0, 0, 0.12, 0.44, 0.03, TR],
+    ['skirt', cone4, 0.18, -0.44, -0.06, Math.PI, 0, 0.15, 0.08, 0.24, 0.08, R2], ['skirt', cone4, -0.18, -0.44, -0.06, Math.PI, 0, -0.15, 0.08, 0.24, 0.08, R2],
+    ['spine', tap, 0, 0.22, 0, 0, 0, 0, 0.22, 0.44, 0.18, R1], ['spine', tap, 0, 0.44, -0.02, 0, 0, 0, 0.36, 0.16, 0.26, R2],
+    ['spine', cone4, 0.24, 0.50, 0, 0, 0, -0.55, 0.055, 0.18, 0.055, BN], ['spine', cone4, -0.24, 0.50, 0, 0, 0, 0.55, 0.055, 0.18, 0.055, BN],
+    ['head', tap, 0, 0.18, -0.02, -0.12, 0, 0, 0.21, 0.31, 0.23, R1], ['head', cone, 0, 0.38, -0.11, -0.62, 0, 0, 0.16, 0.32, 0.17, R1],
+    ['head', ball, 0, 0.13, 0.03, 0, 0, 0, 0.125, 0.135, 0.125, boss ? BN : DARK],
+    ['head', ico, 0.055, 0.14, 0.145, 0, 0, 0, 0.034, 0.034, 0.025, ORB, 2.5], ['head', ico, -0.055, 0.14, 0.145, 0, 0, 0, 0.034, 0.034, 0.025, ORB, 2.5],
+    ['armL', flare, 0, -0.16, 0, Math.PI, 0, 0, 0.11, 0.36, 0.11, R1], ['armL', ico, 0, -0.34, 0, 0, 0, 0, 0.05, 0.055, 0.05, BN],
+    ['armR', flare, 0, -0.16, 0, Math.PI, 0, 0, 0.11, 0.36, 0.11, R1], ['armR', ico, 0, -0.34, 0, 0, 0, 0, 0.05, 0.055, 0.05, BN],
+    ['staff', cyl6, 0, 0, 0.26, R90, 0, 0, 0.028, 1.42, 0.028, DARK], ['staff', tor, 0, 0, 0.98, 0, 0, 0, 0.12, 0.12, 0.15, TR], ['staff', ico, 0, 0, 1.0, 0, 0, 0, 0.095, 0.095, 0.095, ORB, 2.2],
+  ];
+  if (boss) {
+    // exposed ribcage, royal cloak, horned golden crown, and 4 orbiting arcane shards
+    for (const y of [0.22, 0.30, 0.38]) P.push(['spine', box, 0, y, 0.15, 0, 0, 0, 0.22, 0.035, 0.04, BN]);
+    P.push(['spine', box, 0, 0.30, 0.165, 0, 0, 0, 0.05, 0.24, 0.035, BN], ['spine', ico, 0, 0.31, 0.19, 0, 0, 0, 0.065, 0.085, 0.04, ORB, 2.2],
+      ['spine', box, 0, 0.06, -0.19, 0.14, 0, 0, 0.58, 0.94, 0.045, [0.30, 0.06, 0.22]], ['spine', box, 0, 0.06, -0.215, 0.14, 0, 0, 0.14, 0.88, 0.02, GILT],
+      ['spine', cone4, 0.34, 0.56, 0, 0, 0, -0.45, 0.075, 0.28, 0.075, GILT], ['spine', cone4, -0.34, 0.56, 0, 0, 0, 0.45, 0.075, 0.28, 0.075, GILT],
+      ['head', cyl, 0, 0.27, 0, 0, 0, 0, 0.165, 0.075, 0.165, GILT], ['head', ico, 0, 0.30, 0.16, 0, 0, 0, 0.045, 0.06, 0.035, ORB, 2.3],
+      ['head', cone4, 0.16, 0.43, 0.02, 0, 0, -0.36, 0.048, 0.28, 0.048, GILT], ['head', cone4, -0.16, 0.43, 0.02, 0, 0, 0.36, 0.048, 0.28, 0.048, GILT],
+      ['staff', cone4, 0, 0.13, 1.12, 0.3, 0, 0, 0.045, 0.24, 0.045, GILT], ['staff', cone4, 0, -0.13, 1.12, Math.PI - 0.3, 0, 0, 0.045, 0.24, 0.045, GILT]);
+    for (let k = 0; k < 4; k++) { const a = k * TAU / 4; P.push(['halo', cone4, Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0, 0, 0, a - R90, 0.055, 0.18, 0.055, ORB, 1.9]); }
+  } else {
+    for (let k = 0; k < 2; k++) { const a = k * Math.PI; P.push(['halo', ico, Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34, 0, 0, 0, 0.045, 0.08, 0.045, ORB, 1.8]); }
+  }
+  return rigDef([['hips', '', 0, 0.68, 0], ['skirt', 'hips', 0, -0.06, 0], ['spine', 'hips', 0, 0.1, 0], ['halo', 'spine', 0, boss ? 0.48 : 0.22, boss ? -0.16 : 0], ['head', 'spine', 0, 0.48, 0.02], ['armL', 'spine', 0.24, 0.4, 0], ['armR', 'spine', -0.24, 0.4, 0], ['staff', 'armR', 0, -0.34, 0.02]], P);
+}
+const mageDef = casterDef(false), lichDef = casterDef(true);
+
+// ---- runic stone golem: craggy basalt shoulders with magma runes visible from front and back
+const ST1 = [0.40, 0.37, 0.33], ST2 = [0.21, 0.22, 0.25], RUNE = [0.92, 0.34, 0.06];
+const golemDef = rigDef([['hips', '', 0, 0.58, 0], ['spine', 'hips', 0, 0.12, 0], ['head', 'spine', 0, 0.52, 0.08], ['armL', 'spine', 0.44, 0.48, 0], ['foreL', 'armL', 0.04, -0.34, 0.05], ['armR', 'spine', -0.44, 0.48, 0], ['foreR', 'armR', -0.04, -0.34, 0.05], ['legL', 'hips', 0.19, -0.04, 0], ['legR', 'hips', -0.19, -0.04, 0]], [
+  ['hips', box, 0, 0, 0, 0, 0, 0, 0.50, 0.22, 0.34, ST2],
+  ['spine', box, 0, 0.28, 0, 0, 0, 0, 0.66, 0.54, 0.42, ST2], ['spine', box, 0, 0.48, -0.02, 0, 0, 0, 0.78, 0.22, 0.46, ST1],
+  ['spine', ico, 0, 0.30, 0.22, 0, 0, 0, 0.12, 0.15, 0.06, RUNE, 2.3], ['spine', box, 0, 0.32, -0.22, 0, 0, 0.78, 0.18, 0.18, 0.04, RUNE, 2.1],
+  ['spine', box, 0, 0.58, -0.08, 0.2, 0, 0, 0.32, 0.06, 0.08, RUNE, 1.8],
+  ['spine', SH.rock, 0.42, 0.54, 0, 0.2, 0.4, -0.2, 0.22, 0.22, 0.24, ST1], ['spine', SH.rock, -0.42, 0.54, 0, -0.2, -0.4, 0.2, 0.22, 0.22, 0.24, ST1],
+  ['spine', ico, 0.44, 0.64, -0.04, 0, 0, 0, 0.06, 0.08, 0.06, RUNE, 1.9], ['spine', ico, -0.44, 0.64, -0.04, 0, 0, 0, 0.06, 0.08, 0.06, RUNE, 1.9],
+  ['head', SH.rock, 0, 0.12, 0, 0, 0.3, 0, 0.20, 0.18, 0.19, ST2], ['head', box, 0, 0.12, 0.145, 0, 0, 0, 0.22, 0.06, 0.035, RUNE, 2.4],
+  ['armL', box, 0.04, -0.16, 0, 0, 0, -0.08, 0.22, 0.35, 0.24, ST2], ['foreL', box, 0.02, -0.18, 0.04, 0, 0, 0, 0.28, 0.40, 0.28, ST1], ['foreL', box, 0.02, -0.20, 0.18, 0, 0, 0, 0.12, 0.10, 0.035, RUNE, 1.8], ['foreL', box, 0.16, -0.18, 0.02, 0, 0, 0, 0.035, 0.14, 0.10, RUNE, 1.6],
+  ['armR', box, -0.04, -0.16, 0, 0, 0, 0.08, 0.22, 0.35, 0.24, ST2], ['foreR', box, -0.02, -0.18, 0.04, 0, 0, 0, 0.28, 0.40, 0.28, ST1], ['foreR', box, -0.02, -0.20, 0.18, 0, 0, 0, 0.12, 0.10, 0.035, RUNE, 1.8], ['foreR', box, -0.16, -0.18, 0.02, 0, 0, 0, 0.035, 0.14, 0.10, RUNE, 1.6],
+  ['legL', box, 0, -0.25, 0, 0, 0, 0, 0.24, 0.52, 0.28, ST2], ['legL', box, 0, -0.49, 0.05, 0, 0, 0, 0.27, 0.13, 0.36, ST1],
+  ['legR', box, 0, -0.25, 0, 0, 0, 0, 0.24, 0.52, 0.28, ST2], ['legR', box, 0, -0.49, 0.05, 0, 0, 0, 0.27, 0.13, 0.36, ST1]]);
+
 // ================================================================ effects
 // ---- flames: camera-facing cards with a moving noise shape
-const NFL = 72, flameGeo = new THREE.InstancedBufferGeometry(); { const p = new THREE.PlaneGeometry(1, 1); flameGeo.index = p.index; flameGeo.setAttribute('position', p.attributes.position); flameGeo.setAttribute('uv', p.attributes.uv); }
+const NFL = 96, flameGeo = new THREE.InstancedBufferGeometry(); { const p = new THREE.PlaneGeometry(1, 1); flameGeo.index = p.index; flameGeo.setAttribute('position', p.attributes.position); flameGeo.setAttribute('uv', p.attributes.uv); }
 const flA = new THREE.InstancedBufferAttribute(new Float32Array(NFL * 4), 4), flB = new THREE.InstancedBufferAttribute(new Float32Array(NFL * 4), 4); flA.setUsage(THREE.DynamicDrawUsage); flB.setUsage(THREE.DynamicDrawUsage); flameGeo.setAttribute('iA', flA); flameGeo.setAttribute('iB', flB);
 const flames = new THREE.Mesh(flameGeo, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
   vertexShader: `attribute vec4 iA,iB; varying vec2 vU; varying float vS,vC; uniform vec3 uCR,uCU,uCF; uniform float uTime; void main(){ vU=uv; vS=iB.w; vC=iB.z; float s=iA.w; vec3 up=normalize(vec3(0.,1.,0.)*.85+uCU*.5); vec2 q=position.xy+vec2(0.,iB.z>1.5?0.:.36); vec3 p=iA.xyz+uCR*(q.x*.56*s+q.y*q.y*iB.x)+up*q.y*.76*s-uCF*.12; p.xz+=vec2(0.,q.y*q.y*iB.y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
   fragmentShader: `varying vec2 vU; varying float vS,vC; uniform float uTime; uniform sampler2D uGrain;
   void main(){ vec2 u=vU; float t=uTime*1.15+vS*7.3;
-  if(vC>1.5){ vec2 q=(u-.5)*2.; float a=texture2D(uGrain,vec2(atan(q.y,q.x)*.16+t*.9,length(q)*.3-t*1.4)).a; float r=1.-length(q)*(1.05+a*.9); if(r<.02) discard; gl_FragColor=vec4(r>.4?vec3(3.2,2.5,1.2):r>.2?vec3(2.7,1.15,.2):vec3(1.5,.32,.04),1.); return; } /* a flying fireball */ float n=texture2D(uGrain,vec2(u.x*.22+vS,u.y*.17-t*.42)).a*.62+texture2D(uGrain,vec2(u.x*.45-vS,u.y*.36-t*.8)).a*.38; n=(n-.36)*1.5;
+  if(vC>1.5){ vec2 q=(u-.5)*2.; float a=texture2D(uGrain,vec2(atan(q.y,q.x)*.16+t*.9,length(q)*.3-t*1.4)).a; float r=1.-length(q)*(1.05+a*.9); if(r<.02) discard; if(vC>2.5){ gl_FragColor=vec4(r>.4?vec3(2.4,1.6,3.2):r>.2?vec3(1.5,.35,2.4):vec3(.55,.1,.95),1.); return; } gl_FragColor=vec4(r>.4?vec3(3.2,2.5,1.2):r>.2?vec3(2.7,1.15,.2):vec3(1.5,.32,.04),1.); return; } /* a flying spell orb */ float n=texture2D(uGrain,vec2(u.x*.22+vS,u.y*.17-t*.42)).a*.62+texture2D(uGrain,vec2(u.x*.45-vS,u.y*.36-t*.8)).a*.38; n=(n-.36)*1.5;
   float x=(u.x-.5)*2.; x+=(n-.45)*.75*u.y; float w=(.66*pow(1.-u.y,.85)+.03)*smoothstep(-.06,.24,u.y); float b=1.-abs(x)/w; b-=max(0.,u.y-.35)*n*1.5; b*=smoothstep(0.,.05,u.y); if(b<.06) discard;
   vec3 hot=vec3(3.1,2.45,1.15), mid=vec3(2.5,1.02,.16), edge=vec3(1.25,.26,.03); if(vC>.5){ hot=vec3(1.5,2.6,3.2); mid=vec3(.3,1.1,2.5); edge=vec3(.05,.25,1.1);} 
   float k=b*(1.25-u.y*.75); vec3 c=k>.5?hot:k>.24?mid:edge; gl_FragColor=vec4(c,1.); }` }));
@@ -99,7 +159,7 @@ points.frustumCulled = false; points.renderOrder = 4; scene.add(points);
 const PK = { ember: 0, spark: 1, dust: 2, chip: 3, drop: 4, puff: 5 };
 function part(k, x, y, z, vx, vy, vz, life, size, r, g, b) { const i = pt.n; pt.n = (i + 1) % NP; pt.x[i] = x; pt.y[i] = y; pt.z[i] = z; pt.vx[i] = vx; pt.vy[i] = vy; pt.vz[i] = vz; pt.t[i] = life; pt.l[i] = life; pt.k[i] = k; pt.s[i] = size; pt.r[i] = r; pt.g[i] = g; pt.b[i] = b; }
 const burst = (k, n, x, y, z, sp, up, life, size, c, dx = 0, dz = 0) => { for (let i = 0; i < n; i++) { const a = fx() * TAU, v = sp * (0.35 + fx() * 0.8); part(k, x, y, z, Math.cos(a) * v + dx * fx.r(0.4, 1), up * (0.4 + fx() * 0.8), Math.sin(a) * v + dz * fx.r(0.4, 1), life * (0.6 + fx() * 0.6), size * (0.7 + fx() * 0.7), c[0], c[1], c[2]); } };
-const SPARK = [3, 1.7, 0.5], CHIP = [0.6, 0.54, 0.42], GOO = [0.16, 0.5, 0.2], DUST = [0.2, 0.19, 0.18], BLOOD = [0.5, 0.05, 0.04];
+const SPARK = [3, 1.7, 0.5], CHIP = [0.6, 0.54, 0.42], GOO = [0.16, 0.5, 0.2], DUST = [0.2, 0.19, 0.18], BLOOD = [0.5, 0.05, 0.04], HEX = [1.8, 0.45, 2.8];
 function stepParticles(dt) {
   const hx = U.uHero.value.x, hz = U.uHero.value.z, P = pPos.array, C = pCol.array;
   for (let i = 0; i < NP; i++) {
@@ -136,21 +196,22 @@ const gSkull = new Geo().add(ball, M(0, 0.02, 0, 0, 0, 0, 0.14, 0.14, 0.155), BN
 const gGoo = new Geo().add(ball, M(0, 0, 0, 0, 0, 0, 0.17, 0.055, 0.14), [0.14, 0.36, 0.17], 0.03).add(ball, M(0.12, -0.01, 0.05, 0, 0, 0, 0.09, 0.04, 0.08), [0.12, 0.3, 0.15], 0.02).build();
 const gMeat = new Geo().add(ball, M(0, 0, 0, 0, 0, 0, 0.1, 0.07, 0.13), FUR).add(ico, M(0.05, 0.02, 0.06, 0, 0, 0, 0.05), [0.4, 0.09, 0.07]).build();
 const gWood = new Geo().add(box, M(0, 0, 0, 0, 0, 0, 0.1, 0.035, 0.42), [0.34, 0.22, 0.13]).build();
+const gStone = new Geo().add(ico, M(0, 0, 0, 0, 0, 0, 0.12, 0.09, 0.11), ST1).add(box, M(0.05, -0.02, 0.04, 0.3, 0.4, 0, 0.08, 0.07, 0.08), ST2).build();
 const gShard = new Geo().add(cone4, M(0, 0, 0.16, R90, 0, 0, 0.09, 0.5, 0.09), [0.35, 0.6, 0.85], 1).add(cone4, M(0, 0, -0.13, -R90, 0, 0, 0.09, 0.14, 0.09), [0.35, 0.6, 0.85], 0.9).build(); // points along +z
 const gCoin = new Geo().add(cyl, M(0, 0, 0, 0, 0, 0, 0.085, 0.03, 0.085), [0.95, 0.66, 0.18], 0.32).build();
 const pileMat = dynMat({ rim: 0.15 }), coinMat = dynMat({ rim: 0.8, glow: [1, 0.62, 0.14] }), gooMat = dynMat({ rim: 0.7, glow: [0.4, 1, 0.45] });
-const Piles = { bone: new Pile(gBone, 170, pileMat, 0.04, { lie: 0 }), skull: new Pile(gSkull, 30, pileMat, 0.12, { lie: 0.4 }), goo: new Pile(gGoo, 110, gooMat, 0.035, { lie: 0, life: 20 }), meat: new Pile(gMeat, 60, pileMat, 0.06, { lie: 0 }), wood: new Pile(gWood, 80, pileMat, 0.03, { lie: 0 }) };
+const Piles = { bone: new Pile(gBone, 170, pileMat, 0.04, { lie: 0 }), skull: new Pile(gSkull, 30, pileMat, 0.12, { lie: 0.4 }), goo: new Pile(gGoo, 110, gooMat, 0.035, { lie: 0, life: 20 }), meat: new Pile(gMeat, 60, pileMat, 0.06, { lie: 0 }), wood: new Pile(gWood, 80, pileMat, 0.03, { lie: 0 }), stone: new Pile(gStone, 60, pileMat, 0.07, { lie: 0 }) };
 
 // ---- flat marks on the floor: contact shadows, stains, boss warnings
 const markGeo = new THREE.InstancedBufferGeometry(); { const p = new THREE.PlaneGeometry(2, 2).rotateX(-R90); markGeo.index = p.index; markGeo.setAttribute('position', p.attributes.position); }
-const NM = 150, mkA = new THREE.InstancedBufferAttribute(new Float32Array(NM * 4), 4), mkB = new THREE.InstancedBufferAttribute(new Float32Array(NM * 4), 4); mkA.setUsage(THREE.DynamicDrawUsage); mkB.setUsage(THREE.DynamicDrawUsage); markGeo.setAttribute('iA', mkA); markGeo.setAttribute('iB', mkB);
+const NM = 200, mkA = new THREE.InstancedBufferAttribute(new Float32Array(NM * 4), 4), mkB = new THREE.InstancedBufferAttribute(new Float32Array(NM * 4), 4); mkA.setUsage(THREE.DynamicDrawUsage); mkB.setUsage(THREE.DynamicDrawUsage); markGeo.setAttribute('iA', mkA); markGeo.setAttribute('iB', mkB);
 const marks = new THREE.Mesh(markGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   vertexShader: 'attribute vec4 iA,iB; varying vec2 u; varying vec4 b; void main(){ u=position.xz; b=iB; float c=cos(iA.w),s=sin(iA.w); vec2 q=u*vec2(iA.z,iA.z*(iB.x>2.5&&iB.x<3.5?1.:iB.w)); if(iB.x>2.5&&iB.x<3.5) q=vec2(u.x*iB.w,(u.y+1.)*.5*iA.z); q=vec2(q.x*c+q.y*s,-q.x*s+q.y*c); gl_Position=projectionMatrix*viewMatrix*vec4(iA.x+q.x,.022,iA.y+q.y,1.); if(iA.z<=0.) gl_Position=vec4(9.); }',
   fragmentShader: `varying vec2 u; varying vec4 b; void main(){ float d=length(u); vec4 c=vec4(0.);
   if(b.x<.5){ c=vec4(0.,0.,0.,(1.-smoothstep(.2,1.,d))*b.y); }                                   // shadow
   else if(b.x<1.5){ float a=atan(u.y,u.x); float r=.72+.14*sin(a*3.+b.z)+.1*sin(a*7.+b.z*2.); c=vec4(b.z>50.?vec3(.05,.13,.055):vec3(.13,.025,.02),step(d,r)*b.y); } // stain
-  else if(b.x<2.5){ if(d>1.) discard; float e=smoothstep(.9,.97,d), f=step(d,b.y); c=vec4(vec3(1.9,.42,.08)*(.55+.45*e),max(e*.95,f*.34)); } // round warning
-  else if(b.x>3.5){ if(d>1.) discard; float r=smoothstep(.72,.92,d)*step(d,1.); vec3 k=b.z>.5?vec3(.35,.85,1.7):vec3(1.8,.62,.12); c=vec4(k,r*b.y+(.18*b.y)*step(d,.92)); } // spell ring
+  else if(b.x<2.5){ if(d>1.) discard; float e=smoothstep(.9,.97,d), f=step(d,b.y), p=smoothstep(b.y-.07,b.y,d)*step(d,b.y+.02); c=vec4(vec3(1.9,.42,.08)*(.55+.45*max(e,p)),max(e*.95,max(f*.32,p*.72))); } // round warning
+  else if(b.x>3.5){ if(d>1.) discard; float r=smoothstep(.72,.92,d)*step(d,1.); vec3 k=b.z>1.5?vec3(1.45,.4,2.2):b.z>.5?vec3(.35,.85,1.7):vec3(1.8,.62,.12); c=vec4(k,r*b.y+(.18*b.y)*step(d,.92)); } // spell ring
   else { float e=step(.88,abs(u.x)), f=step((u.y+1.)*.5,b.y); c=vec4(vec3(1.9,.42,.08)*(.55+.45*e),max(e*.9,f*.34)); } // straight warning
   if(c.a<.01) discard; gl_FragColor=c; }` })); marks.frustumCulled = false; marks.renderOrder = 1; scene.add(marks);
 let markN = 0; const mark = (kind, x, z, size, ang, v, seed = 0, w = 1) => { if (markN >= NM) return; mkA.setXYZW(markN, x, z, size, ang); mkB.setXYZW(markN++, kind, v, seed, w); };

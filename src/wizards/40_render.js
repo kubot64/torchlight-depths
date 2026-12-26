@@ -85,8 +85,8 @@ const torchLight = new THREE.PointLight(0xffffff, 6.6, 11, 1.45); torchLight.col
 torchLight.castShadow = true; torchLight.shadow.mapSize.set(512, 512); torchLight.shadow.camera.near = 0.15; torchLight.shadow.camera.far = 14; torchLight.shadow.bias = -0.004; torchLight.shadow.normalBias = 0.03; torchLight.shadow.radius = 1.6;
 scene.add(torchLight);
 // the ice staff, and the light that flying and bursting spells throw on the walls: no shadows, so they stay cheap
-const iceLight = new THREE.PointLight(0xffffff, 4, 7.5, 1.4), spellFire = new THREE.PointLight(0xffffff, 0, 7.5, 1.2), spellIce = new THREE.PointLight(0xffffff, 0, 7, 1.2);
-iceLight.color.setRGB(0.22, 0.52, 1.0); spellFire.color.setRGB(1.0, 0.45, 0.12); spellIce.color.setRGB(0.25, 0.6, 1.0); scene.add(iceLight, spellFire, spellIce);
+const iceLight = new THREE.PointLight(0xffffff, 4, 7.5, 1.4), spellFire = new THREE.PointLight(0xffffff, 0, 7.5, 1.2), spellIce = new THREE.PointLight(0xffffff, 0, 7, 1.2), spellHex = new THREE.PointLight(0xffffff, 0, 6.8, 1.3);
+iceLight.color.setRGB(0.22, 0.52, 1.0); spellFire.color.setRGB(1.0, 0.45, 0.12); spellIce.color.setRGB(0.25, 0.6, 1.0); spellHex.color.setRGB(0.68, 0.22, 1.0); scene.add(iceLight, spellFire, spellIce, spellHex);
 
 // ---- post: tilt-shift, tone curve, fine ordered dither, vignette, grain
 let rt = null;

@@ -28,7 +28,7 @@ const Hud = window.Hud = (() => {
       for (let i = 0; i < h.potions; i++) sprite(cx, 'potion', m + i * 8 * k, y, k); if (h.key) sprite(cx, 'key', m + h.potions * 8 * k + 2 * k, y + 2 * k, k);
       { const lk = Math.max(1, Math.round(k * 0.62)), ly = y + 10 * k; let lx = m; for (const [sp, lv, col] of [['heart', Share.lv.heart, '#f07068'], ['wand', Share.lv.sword, '#cfa0ff'], ['flame', Share.lv.torch, '#f3b648']]) { sprite(cx, sp, lx, ly, lk); const t = '+' + lv; text(cx, t, lx + (SP[sp][0].length + 1) * lk, ly + lk, lk, lv > 0 ? col : '#8c806c'); lx += (SP[sp][0].length + 2) * lk + width(t, lk) + lk * 5; } }
       const depthTxt = Game.hub ? 'HUB' : Game.maxDepth ? Game.depth + '/' + Game.maxDepth : String(Game.depth);
-      const depthCol = Game.hub || Game.maxDepth ? '#f3c65a' : '#cbb8f2';
+      const depthCol = Game.hub || Game.dungeon === 'b3f' ? '#f3c65a' : Game.dungeon === 'b5f' ? '#7ce0ff' : '#cbb8f2';
       const row = (s, v, yy, col) => { const t = String(v), w = width(t, k); text(cx, t, W - m - w, yy, k, col); sprite(cx, s, W - m - w - 11 * k, yy - (SP[s].length > 7 ? k / 2 | 0 : 0), k); }; row('coin', Game.gold, m, '#f3c65a'); row('stair', depthTxt, m + 11 * k, depthCol); row('skull', Game.slain, m + 22 * k, '#d9ceb4');
       { const fk = Math.max(1, Math.round(k * 0.6)), ft = Game.fps + ' FPS', fw = width(ft, fk), fc = Game.fps >= 55 ? '#8fc982' : Game.fps >= 38 ? '#f0b63c' : '#e06c55'; text(cx, ft, W - m - fw, m + 33 * k, fk, fc, 0.85); }
       if (inHub && L.portals) {
@@ -37,7 +37,7 @@ const Hud = window.Hud = (() => {
           hv.set(P.x, 1.32, P.z - 0.55).project(camera);
           const px = Math.round((hv.x + 1) * 0.5 * W), py = Math.round((1 - hv.y) * 0.5 * H) + bob;
           const tw = width(P.label, pk), bw = tw + pk * 6, bh = pk * 11, bx = clamp((px - bw / 2) | 0, k * 2, W - bw - k * 2), by = (py - bh) | 0;
-          const bdr = P.id === 'b3f' ? '#d49b3b' : '#965ee0', col = P.id === 'b3f' ? '#ffd36b' : '#d6b0ff';
+          const bdr = P.id === 'b3f' ? '#d49b3b' : P.id === 'b5f' ? '#3ba4d4' : '#965ee0', col = P.id === 'b3f' ? '#ffd36b' : P.id === 'b5f' ? '#7ce0ff' : '#d6b0ff';
           cx.fillStyle = 'rgba(10,7,5,.86)'; cx.fillRect(bx, by, bw, bh);
           cx.fillStyle = bdr; cx.fillRect(bx, by, bw, pk); cx.fillRect(bx, by + bh - pk, bw, pk); cx.fillRect(bx, by, pk, bh); cx.fillRect(bx + bw - pk, by, pk, bh);
           text(cx, P.label, bx + pk * 3, by + pk * 2, pk, col);

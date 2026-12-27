@@ -102,6 +102,7 @@ function dropItem(kind, x, y0z, y = 0.5, still = false) {
 }
 function coins(n, x, z, y = 0.5) { for (let i = 0; i < n; i++) { if (items.length > 150) { Game.gold++; continue; } const q = dropItem('coin', x, z, y), a = fx() * TAU, v = fx.r(0.8, 2.6); q.vx = Math.cos(a) * v; q.vz = Math.sin(a) * v; q.vy = fx.r(2.6, 4.8); } }
 
+const maxDepthOf = id => id === 'b3f' ? 3 : id === 'b5f' ? 5 : 0;
 function startRun(seed, dungeon = null) {
   Game.seed = seed >>> 0; rnd = RNG(Game.seed ^ 0x5bd1e995); Game.depth = 1; Game.gold = 0; Game.slain = 0; Game.runs++; Share.potions = 2; Share.key = false; Share.lv = { heart: 0, sword: 0, torch: 0 };
   for (const h of party) {
@@ -109,7 +110,7 @@ function startRun(seed, dungeon = null) {
     Object.assign(h, { maxHp: BASE.maxHp, hp: BASE.maxHp, state: 'move', t: 0, vx: 0, vz: 0, a: Math.PI, inv: 0, combo: -1, buf: 0, rollCd: 0, ph: 0, flash: 0, cape: [0, 0, 0], flare: 0, dim: 1, y: 0, amt: 0, rev: 0, falls: 0 });
   }
   lead = hero = party[0]; bots.forEach(b => b.reset());
-  if (dungeon) { Game.dungeon = dungeon; Game.maxDepth = dungeon === 'b3f' ? 3 : 0; enterDepth(1); } else enterHub();
+  if (dungeon) { Game.dungeon = dungeon; Game.maxDepth = maxDepthOf(dungeon); enterDepth(1); } else enterHub();
 }
 function enterHub() {
   Game.hub = true; Game.depth = 0; Game.dungeon = 'hub'; Game.maxDepth = 0;
@@ -125,7 +126,7 @@ function enterDepth(d) {
   if (Game.mode === 'attract' && d > 1) lead = party[d % 2 ? 0 : 1]; hero = lead; Share.key = false; // they take turns going first
   for (const h of party) { if (h.state === 'down') h.hp = 3; Object.assign(h, { x: at[0] + (h === lead ? 0 : 1), z: at[1], vx: 0, vz: 0, state: 'move', t: 0, combo: -1, ghost: false, y: 0, rev: 0 }); collide(h); h.px = h.x; h.pz = h.z; h.py = h.y; h.pa = h.a; for (const m of mons) if (dist(m, h) < 2.6) { m.x += (m.x - h.x) || 1; settle(m); m.px = m.x; m.pz = m.z; } }
   view.focus.set(hero.x, 0.5, hero.z); Game.phase = 'play'; Game.phaseT = 0; Game.fade = 0; L.t = 0; U.uHero.value.set(hero.x, 0, hero.z);
-  if (Game.dungeon === 'b3f') say('B' + d + 'F / 3'); else if (d === 1) say('ENDLESS B1F');
+  if (Game.maxDepth > 0) say('B' + d + 'F / ' + Game.maxDepth); else if (d === 1) say('ENDLESS B1F');
   for (let i = 0; i < 90; i++) dust(true); bots.forEach(b => b.newLevel());
 }
 function clearDungeon() {
@@ -139,7 +140,7 @@ function chooseDungeon(id) {
     enterDepth(Game.depth + 1); say('ENDLESS B' + Game.depth + 'F'); return;
   }
   if (L && L.hub && Game.phase === 'play') {
-    Game.dungeon = id; Game.maxDepth = id === 'b3f' ? 3 : 0;
+    Game.dungeon = id; Game.maxDepth = maxDepthOf(id);
     L.stairs = L.portals.find(p => p.id === id) || L.portals[0];
     Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); return;
   }

@@ -16,14 +16,16 @@ canvas{position:fixed;left:0;top:0;display:block;image-rendering:pixelated}
 #ui [hidden]{display:none!important}
 .u-btn{pointer-events:auto;border:2px solid #7d5d2f;background:rgba(12,9,7,.88);color:#f3e6ca;border-radius:8px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,150,.18);transition:transform .08s,border-color .15s,background .15s;touch-action:manipulation}
 .u-btn:active{transform:scale(.96)}
-#hubBar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,18px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(92vw,420px)}
+#hubBar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,18px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(94vw,480px)}
 .hub-hint{font-size:12px;color:#d6c7a8;text-shadow:0 1px 4px #000;letter-spacing:.04em}
-.hub-row{display:flex;gap:10px;width:100%}
-.hub-pick{flex:1;padding:10px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px}
-.hub-pick strong{font-size:15px;letter-spacing:.03em}
-.hub-pick span{font-size:11px;opacity:.82;font-weight:500}
+.hub-row{display:flex;gap:8px;width:100%}
+.hub-pick{flex:1;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px}
+.hub-pick strong{font-size:14px;letter-spacing:.02em}
+.hub-pick span{font-size:10.5px;opacity:.84;font-weight:500}
 #btnB3f{border-color:#c89238;background:linear-gradient(180deg,rgba(46,30,12,.92),rgba(18,12,7,.92))}
 #btnB3f strong{color:#f7c95c}
+#btnB5f{border-color:#3ba4d4;background:linear-gradient(180deg,rgba(12,34,48,.92),rgba(8,16,24,.92))}
+#btnB5f strong{color:#7ce0ff}
 #btnInf{border-color:#8b5ad6;background:linear-gradient(180deg,rgba(32,18,52,.92),rgba(14,10,22,.92))}
 #btnInf strong{color:#cda2ff}
 #btnHub{position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom,12px));padding:8px 13px;min-height:40px;font-size:12px;opacity:.88;letter-spacing:.04em}
@@ -46,17 +48,18 @@ canvas{position:fixed;left:0;top:0;display:block;image-rendering:pixelated}
   <div id="hubBar" hidden>
     <div class="hub-hint">階段へ歩くかボタンで行き先を選択</div>
     <div class="hub-row">
-      <button id="btnB3f" class="u-btn hub-pick" type="button"><strong>地下3階</strong><span>B3F ボス討伐クリア</span></button>
-      <button id="btnInf" class="u-btn hub-pick" type="button"><strong>無限ダンジョン</strong><span>∞ 果てなき深淵</span></button>
+      <button id="btnB3f" class="u-btn hub-pick" type="button"><strong>地下3階</strong><span>初級・B3F</span></button>
+      <button id="btnB5f" class="u-btn hub-pick" type="button"><strong>地下5階</strong><span>中級・B5F</span></button>
+      <button id="btnInf" class="u-btn hub-pick" type="button"><strong>無限</strong><span>∞ 深淵</span></button>
     </div>
   </div>
   <button id="btnHub" class="u-btn" type="button" hidden>入口へ</button>
   <div id="clearCard" hidden>
     <div class="cl-kicker">DUNGEON CONQUERED</div>
-    <div class="cl-title">地下3階 クリア！</div>
+    <div id="clearTitle" class="cl-title">地下3階 クリア！</div>
     <div id="clearStats" class="cl-stats"></div>
     <div class="cl-btns">
-      <button id="btnCont" class="u-btn" type="button"><strong>無限ダンジョンへ挑む</strong><span>強化・HPを引き継いで B4F から続行</span></button>
+      <button id="btnCont" class="u-btn" type="button"><strong>無限ダンジョンへ挑む</strong><span id="clearContSub">強化・HPを引き継いで B4F から続行</span></button>
       <button id="btnBack" class="u-btn" type="button">入口へ戻る</button>
     </div>
   </div>
@@ -4704,7 +4707,7 @@ function makeLevel(depth, seed, dungeon = 'endless') {
   throw new Error('level generation failed');
 }
 function tryLevel(depth, seed, dungeon = 'endless') {
-  const r = RNG(seed), ti = (depth - 1) % 4, th = THEMES[ti], boss = depth % 3 === 0, loop = Math.floor((depth - 1) / 4);
+  const r = RNG(seed), ti = dungeon === 'b5f' ? ([0, 1, 2, 3, 2][depth - 1] ?? ((depth - 1) % 4)) : (depth - 1) % 4, th = THEMES[ti], boss = dungeon === 'b5f' ? (depth === 3 || depth === 5) : depth % 3 === 0, loop = Math.floor((depth - 1) / 4);
   const L = { depth, seed, dungeon, th, ti, boss, loop, rooms: [], corr: [], doors: [], lights: [], flames: [], chests: [], breaks: [], spikes: [], blades: [], spawns: [], props: [], puddles: [],
     floor: new Uint8Array(GW * GH), block: new Uint8Array(GW * GH), room: new Int8Array(GW * GH).fill(-1), trap: new Uint8Array(GW * GH), hmap: new Float32Array(GW * GH), noPlace: new Uint8Array(GW * GH), hs: new Float32Array(GW * GH).fill(0.5) };
   const id = (x, z) => z * GW + x; L.id = id;
@@ -4886,8 +4889,14 @@ function furnishCorridor(L, C, r) {
 }
 
 function populate(L, r) {
-  const d = L.depth, starter = L.dungeon === 'b3f';
-  const mix = starter ? ['slime', 'rats', 'bats'] : {
+  const d = L.depth, starter = L.dungeon === 'b3f', mid = L.dungeon === 'b5f';
+  const mix = starter ? ['slime', 'rats', 'bats'] : mid ? (
+    d === 1 ? ['goblin', 'snake', 'skel', 'bats', 'rats', 'orc'] :
+    d === 2 ? ['orc', 'goblin', 'snake', 'ghost', 'slime', 'gargoyle', 'bats'] :
+    d === 3 ? ['ghost', 'gargoyle', 'skel', 'mage', 'goblin', 'orc'] :
+    d === 4 ? ['demon', 'orc', 'gargoyle', 'golem', 'ghost', 'mage'] :
+              ['demon', 'ghost', 'gargoyle', 'orc', 'mage', 'golem']
+  ) : {
     halls: ['goblin', 'skel', 'snake', 'orc', 'ghost', 'bats', 'mage', 'rats', 'slime', 'gargoyle'],
     cells: ['snake', 'slime', 'ghost', 'goblin', 'gargoyle', 'bats', 'orc', 'golem', 'mage', 'rats'],
     crypt: ['ghost', 'gargoyle', 'mage', 'skel', 'demon', 'bats', 'snake', 'goblin', 'golem'],
@@ -4896,11 +4905,17 @@ function populate(L, r) {
   const open = (R, far) => { for (let t = 0; t < 60; t++) { const x = r.i(R.x0 + 1, R.x1 - 1), z = r.i(R.z0 + 1, R.z1 - 1), i = L.id(x, z); if (L.block[i] || L.trap[i]) continue; if (far && Math.hypot(x - R.cx, z - R.cz) < 2.5 && t < 30) continue; return [x, z]; } return null; };
   const put = (kind, R, o = {}) => { const c = o.at || open(R, R === L.start); if (c) L.spawns.push({ kind, x: c[0] + r.r(-0.2, 0.2), z: c[1] + r.r(-0.2, 0.2), room: R.i, ...o }); return c; };
   L.rooms.forEach((R, k) => {
-    if (R.kind === 'key' && L.boss) { const bk = starter ? 'ooze' : ['warden', 'ooze', 'lich'][(Math.floor(d / 3) - 1) % 3]; put(bk, R, { at: [Math.round(R.cx), Math.round(R.cz) - 1] }); for (const g of starter ? ['slime', 'bat'] : bk === 'warden' ? ['goblin', 'orc'] : bk === 'ooze' ? ['slime', 'snake'] : ['ghost', 'gargoyle']) put(g, R); return; }
+    if (R.kind === 'key' && L.boss) {
+      const bk = starter ? 'ooze' : mid ? (d === 3 ? 'warden' : 'lich') : ['warden', 'ooze', 'lich'][(Math.floor(d / 3) - 1) % 3];
+      put(bk, R, { at: [Math.round(R.cx), Math.round(R.cz) - 1] });
+      const guards = starter ? ['slime', 'bat'] : mid && d >= 5 ? ['demon', 'gargoyle', 'ghost'] : bk === 'warden' ? ['goblin', 'orc'] : bk === 'ooze' ? ['slime', 'snake'] : ['ghost', 'gargoyle'];
+      for (const g of guards) put(g, R);
+      return;
+    }
     let budget = R === L.start ? 3.6 + d * 0.5 : R.kind === 'exit' ? 2.9 + d * 0.35 : 6.8 + d * 0.95; budget = Math.min(budget, 14.5);
     let t = r.i(0, mix.length - 1) + k, first = true; if (d === 1 && !starter) { t = [0, 3, 2, 4][k % 4]; }
     while (budget > 0) {
-      const w = d === 1 && k < 4 && first ? (starter ? ['slime', 'rats', 'bats', 'slime'][k] : ['goblin', 'orc', 'snake', 'ghost'][k]) : mix[t++ % mix.length]; first = false;
+      const w = d === 1 && k < 4 && first ? (starter ? ['slime', 'rats', 'bats', 'slime'][k] : mid ? ['goblin', 'snake', 'orc', 'skel'][k] : ['goblin', 'orc', 'snake', 'ghost'][k]) : mix[t++ % mix.length]; first = false;
       if (w === 'rats') { const c = put('rat', R); if (c) for (let q = 1, n = Math.min(4, 2 + (d > 2) + r.i(0, 1)); q < n; q++) put('rat', R, { at: [c[0] + r.r(-0.4, 0.4), c[1] + r.r(-0.4, 0.4)] }); budget -= 1.7; }
       else if (w === 'bats') { const c = put('bat', R); if (c) for (let q = 1, n = Math.min(3, 2 + (d > 2) + r.i(0, 1)); q < n; q++) put('bat', R, { at: [c[0] + r.r(-0.4, 0.4), c[1] + r.r(-0.4, 0.4)] }); budget -= 1.8; }
       else if (w === 'goblin') { const c = put('goblin', R); if (c && r.ch(0.55)) put('goblin', R, { at: [c[0] + r.r(-0.5, 0.5), c[1] + r.r(-0.5, 0.5)] }); budget -= 1.85; }
@@ -4911,10 +4926,10 @@ function populate(L, r) {
       else { put(w, R); budget -= 2.3; }
     }
   });
-  for (const C of L.corr) if (r.ch(0.88)) { const m = Math.round((C.s + C.e) / 2), kind = r.pick(starter ? ['slime', 'rat', 'bat'] : ['goblin', 'snake', 'ghost', 'rat', 'bat', 'slime', 'mage', 'gargoyle']); for (let q = 0; q < (kind === 'rat' || kind === 'bat' || kind === 'goblin' ? 2 : 1); q++) L.spawns.push({ kind, x: C.hor ? m + q : C.k + q, z: C.hor ? C.k + q : m + q, room: C.i }); }
+  for (const C of L.corr) if (r.ch(0.88)) { const m = Math.round((C.s + C.e) / 2), kind = r.pick(starter ? ['slime', 'rat', 'bat'] : mid ? (d <= 2 ? ['goblin', 'snake', 'rat', 'bat', 'orc'] : ['ghost', 'gargoyle', 'goblin', 'snake', 'mage', 'demon']) : ['goblin', 'snake', 'ghost', 'rat', 'bat', 'slime', 'mage', 'gargoyle']); for (let q = 0; q < (kind === 'rat' || kind === 'bat' || kind === 'goblin' ? 2 : 1); q++) L.spawns.push({ kind, x: C.hor ? m + q : C.k + q, z: C.hor ? C.k + q : m + q, room: C.i }); }
 }
 
-// entrance sanctuary: two side-by-side staircases leading to the 3-floor trial (left) and the endless abyss (right)
+// entrance sanctuary: three side-by-side staircases leading to B3F (left), B5F (center), and Endless (right)
 function makeHub(seed) {
   const r = RNG((seed ^ 0x4b1d2c3f) >>> 0), th = THEMES[0];
   const L = { depth: 0, seed, th, ti: 0, boss: false, loop: 0, hub: true, rooms: [], corr: [], doors: [], lights: [], flames: [], chests: [], breaks: [], spikes: [], blades: [], spawns: [], props: [], puddles: [],
@@ -4932,22 +4947,24 @@ function makeHub(seed) {
   }
   const prop = (kind, x, z, o = {}) => L.props.push({ kind, x, z, a: o.a ?? 0, s: o.s ?? 1, seed: r.i(0, 99999), R, ...o });
   const light = (x, y, z, col, I, rad, o = {}) => L.lights.push({ x, y, z, col, I, rad, ...o });
-  // left stairs: 3-floor dungeon (warm gold/amber braziers); right stairs: endless dungeon (arcane violet braziers)
+  // left: 3-floor trial (gold); center: 5-floor dungeon (azure); right: endless abyss (violet)
   L.portals = [
-    { id: 'b3f', x0: 24, z0: R.z0, x: 24.5, z: R.z0 + 3, label: 'B3F' },
-    { id: 'endless', x0: 30, z0: R.z0, x: 30.5, z: R.z0 + 3, label: 'ENDLESS' },
+    { id: 'b3f', x0: 23, z0: R.z0, x: 23.5, z: R.z0 + 3, label: 'B3F' },
+    { id: 'b5f', x0: 27, z0: R.z0, x: 27.5, z: R.z0 + 3, label: 'B5F' },
+    { id: 'endless', x0: 31, z0: R.z0, x: 31.5, z: R.z0 + 3, label: 'ENDLESS' },
   ];
   L.stairs = L.portals[0];
   for (const S of L.portals) for (let z = 0; z < 3; z++) for (let x = 0; x < 2; x++) { const i = id(S.x0 + x, S.z0 + z); L.block[i] = 2; L.floor[i] = 1; L.hs[i] = 0.5; L.noPlace[i] = 1; }
   const braz = (x, z, col, lcol) => { const i = id(x, z); L.block[i] = 1; L.hmap[i] = 0.7; L.hs[i] = 0.36; prop('brazier', x, z); L.flames.push({ x, y: 1.0, z, s: 1.38, col }); light(x, 1.35, z, lcol, 2.7, 7.8, { fire: 1 }); };
-  braz(23, 23, 0, [1.0, 0.56, 0.16]); braz(26, 23, 0, [1.0, 0.56, 0.16]);
-  braz(29, 23, 3, [0.64, 0.3, 1.0]); braz(32, 23, 3, [0.64, 0.3, 1.0]);
-  for (const x of [24.5, 27.5, 30.5]) prop('banner', x, R.z0 - 0.5, { north: true });
+  braz(22, 23, 0, [1.0, 0.56, 0.16]); braz(25, 23, 0, [1.0, 0.56, 0.16]);
+  braz(26, 23, 1, [0.24, 0.72, 1.0]); braz(29, 23, 1, [0.24, 0.72, 1.0]);
+  braz(30, 23, 3, [0.64, 0.3, 1.0]); braz(33, 23, 3, [0.64, 0.3, 1.0]);
+  for (const x of [23.5, 27.5, 31.5]) prop('banner', x, R.z0 - 0.5, { north: true });
   for (const z of [25, 29]) { prop('sconce', R.x0 - 0.5, z, { north: false }); L.flames.push({ x: R.x0 - 0.16, y: 1.92, z, s: 1, col: 0 }); light(R.x0 + 0.02, 1.95, z, th.fire, 2.3, 7.5, { fire: 1 }); }
   L.shrine = { x: 27.5, z: 28, peds: [] };
   prop('rune', 27.5, 28); light(27.5, 1.5, 28, [0.32, 0.55, 0.95], 1.5, 6.2);
   prop('moon', 27.5, 28, { floor: 1 });
-  L.puddles.push({ x: 24.5, z: 26.2, r: 0.9 }, { x: 30.5, z: 26.2, r: 0.9 });
+  L.puddles.push({ x: 23.5, z: 26.2, r: 0.85 }, { x: 27.5, z: 26.2, r: 0.85 }, { x: 31.5, z: 26.2, r: 0.85 });
   return L;
 }
 
@@ -5201,7 +5218,7 @@ const moonPanes = [];
 
 function buildStairs(L, g, st = L.stairs) {
   const { x0, z0 } = st, S = L.th.stone, n = 7, D = 3 / n; let c;
-  const trim = st.id === 'b3f' ? [0.68, 0.52, 0.24] : st.id === 'endless' ? [0.46, 0.34, 0.68] : S;
+  const trim = st.id === 'b3f' ? [0.68, 0.52, 0.24] : st.id === 'b5f' ? [0.24, 0.54, 0.72] : st.id === 'endless' ? [0.46, 0.34, 0.68] : S;
   const X0 = x0 - 0.5, X1 = x0 + 1.5, Z1 = z0 + 2.5, Z0 = z0 - 0.5;
   for (let k = 0; k < n; k++) { const y = -(k + 1) * 0.3, z = Z1 - k * D; c = S.map(v => v * (1.0 - k * 0.105)); g.quad([X0, y, z], [X1, y, z], [X1, y, z - D], [X0, y, z - D], c); g.quad([X0, y - 0.3, z - D + 0.001], [X1, y - 0.3, z - D + 0.001], [X1, y, z - D + 0.001], [X0, y, z - D + 0.001], c.map(v => v * 0.6)); g.block(X0 + 0.04, y, z - D, X1 - 0.04, y + 0.025, z - 0.02, c.map(v => v * 1.15), 0.01); }
   for (let k = 0; k < 6; k++) { const z = Z0 + k * 0.5; c = S.map(v => v * 0.7 * (0.85 + fx() * 0.3)); g.quad([X0, -2.4, z + 0.5], [X0, -2.4, z], [X0, 0, z], [X0, 0, z + 0.5], c); }
@@ -5389,80 +5406,255 @@ const golemDef = rigDef([['hips', '', 0, 0.58, 0], ['spine', 'hips', 0, 0.12, 0]
   ['legL', box, 0, -0.25, 0, 0, 0, 0, 0.24, 0.52, 0.28, ST2], ['legL', box, 0, -0.49, 0.05, 0, 0, 0, 0.27, 0.13, 0.36, ST1],
   ['legR', box, 0, -0.25, 0, 0, 0, 0, 0.24, 0.52, 0.28, ST2], ['legR', box, 0, -0.49, 0.05, 0, 0, 0, 0.27, 0.13, 0.36, ST1]]);
 
-// ---- goblin: nimble green raider with splayed pointed ears and a jagged dagger
-const GOB1 = [0.34, 0.56, 0.20], GOB2 = [0.22, 0.38, 0.14], GEYE = [1.0, 0.88, 0.18];
-const goblinDef = rigDef([['hips', '', 0, 0.52, 0], ['spine', 'hips', 0, 0.08, 0], ['head', 'spine', 0, 0.36, 0.05], ['armL', 'spine', 0.20, 0.28, 0], ['armR', 'spine', -0.20, 0.28, 0], ['wpn', 'armR', 0, -0.26, 0.05], ['legL', 'hips', 0.10, -0.02, 0], ['legR', 'hips', -0.10, -0.02, 0]], [
-  ['hips', box, 0, 0, 0, 0, 0, 0, 0.28, 0.16, 0.20, LEATH], ['hips', box, 0, -0.09, 0.07, 0, 0, 0, 0.18, 0.14, 0.06, [0.38, 0.22, 0.12]],
-  ['spine', box, 0, 0.16, 0, 0.12, 0, 0, 0.30, 0.32, 0.20, GOB1], ['spine', box, 0, 0.14, 0, 0.12, 0, 0, 0.32, 0.14, 0.22, LEATH],
-  ['head', ball, 0, 0.12, 0.02, 0, 0, 0, 0.16, 0.15, 0.17, GOB1], ['head', cone, 0, 0.08, 0.18, R90 + 0.15, 0, 0, 0.045, 0.14, 0.045, GOB2],
-  ['head', cone, 0.24, 0.15, -0.02, 0, 0, -1.25, 0.055, 0.26, 0.04, GOB1], ['head', cone, -0.24, 0.15, -0.02, 0, 0, 1.25, 0.055, 0.26, 0.04, GOB1],
-  ['head', box, 0.065, 0.14, 0.155, 0, 0, 0, 0.048, 0.036, 0.025, GEYE, 2.2], ['head', box, -0.065, 0.14, 0.155, 0, 0, 0, 0.048, 0.036, 0.025, GEYE, 2.2],
-  ['armL', cyl6, 0, -0.14, 0, 0, 0, 0, 0.06, 0.30, 0.06, GOB1], ['armR', cyl6, 0, -0.14, 0, 0, 0, 0, 0.06, 0.30, 0.06, GOB1],
-  ['wpn', box, 0, 0, 0.16, 0, 0, 0, 0.03, 0.075, 0.36, STEEL], ['wpn', box, 0, 0, 0, 0, 0, 0, 0.12, 0.04, 0.05, WOOD],
-  ['legL', cyl6, 0, -0.22, 0, 0, 0, 0, 0.065, 0.44, 0.065, GOB2], ['legL', box, 0, -0.45, 0.05, 0, 0, 0, 0.10, 0.08, 0.18, LEATH],
-  ['legR', cyl6, 0, -0.22, 0, 0, 0, 0, 0.065, 0.44, 0.065, GOB2], ['legR', box, 0, -0.45, 0.05, 0, 0, 0, 0.10, 0.08, 0.18, LEATH]]);
+// ---- goblin: hunched cave raider with articulated limbs, snarling jaw, tattered hood-rag, notched ears, and curved rusty scimitar
+const GOB1 = [0.24, 0.34, 0.16], GOB2 = [0.15, 0.22, 0.10], GOBR = [0.28, 0.15, 0.10], GEYE = [0.85, 0.56, 0.08];
+const goblinDef = rigDef([
+  ['hips', '', 0, 0.50, 0], ['spine', 'hips', 0, 0.06, 0], ['head', 'spine', 0, 0.34, 0.06], ['jaw', 'head', 0, 0.01, 0.04],
+  ['armL', 'spine', 0.20, 0.30, 0.02], ['foreL', 'armL', 0.02, -0.19, 0.02],
+  ['armR', 'spine', -0.20, 0.30, 0.02], ['foreR', 'armR', -0.02, -0.19, 0.02], ['wpn', 'foreR', 0, -0.18, 0.03],
+  ['legL', 'hips', 0.10, -0.02, 0], ['shinL', 'legL', 0, -0.22, 0.03], ['legR', 'hips', -0.10, -0.02, 0], ['shinR', 'legR', 0, -0.22, 0.03],
+], [
+  // belted rag skirt & hip pouch
+  ['hips', tap, 0, -0.02, 0, 0, 0, 0, 0.22, 0.20, 0.17, LEATH], ['hips', cyl, 0, 0.04, 0, 0, 0, 0, 0.18, 0.06, 0.145, RUST],
+  ['hips', box, 0, -0.11, 0.11, -0.12, 0, 0, 0.16, 0.18, 0.03, GOBR], ['hips', box, 0.16, -0.04, 0.04, 0, 0.3, 0, 0.09, 0.11, 0.08, LEATH],
+  // hunched torso, stitched leather vest, bone trinket, tattered back rag, spiked iron shoulder guard
+  ['spine', tap, 0, 0.17, 0.01, 0.16, 0, 0, 0.21, 0.34, 0.16, GOB1], ['spine', tap, 0, 0.15, 0.01, 0.16, 0, 0, 0.225, 0.24, 0.175, LEATH],
+  ['spine', box, 0, 0.18, 0.12, 0.16, 0, 0.45, 0.28, 0.045, 0.03, RUST], ['spine', box, 0, 0.10, -0.12, 0.28, 0, 0, 0.28, 0.32, 0.03, GOBR],
+  ['spine', ball, 0.20, 0.31, 0, 0, 0, -0.25, 0.11, 0.085, 0.11, RUST], ['spine', cone4, 0.24, 0.39, 0, 0, 0, -0.4, 0.028, 0.10, 0.028, STEEL],
+  ['spine', ico, 0, 0.28, 0.13, 0, 0, 0, 0.038, 0.045, 0.03, BN],
+  // sculpted goblin head: cranium, brow ridge, hooked nose, dark eye sockets, glowing pupils, snarling jaw + teeth, swept notched ears, ragged leather cap
+  ['head', ball, 0, 0.11, 0.01, 0, 0, 0, 0.145, 0.14, 0.155, GOB1], ['head', box, 0, 0.155, 0.09, 0.15, 0, 0, 0.22, 0.048, 0.10, GOB2],
+  ['head', cone, 0, 0.09, 0.17, R90 + 0.35, 0, 0, 0.04, 0.15, 0.04, GOB2],
+  ['head', box, 0.058, 0.125, 0.135, 0, 0, 0, 0.065, 0.052, 0.04, DARK], ['head', box, -0.058, 0.125, 0.135, 0, 0, 0, 0.065, 0.052, 0.04, DARK],
+  ['head', ico, 0.058, 0.125, 0.158, 0, 0, 0, 0.032, 0.028, 0.02, GEYE, 2.3], ['head', ico, -0.058, 0.125, 0.158, 0, 0, 0, 0.032, 0.028, 0.02, GEYE, 2.3],
+  ['head', cone4, 0.23, 0.13, -0.04, -0.25, -0.25, -1.32, 0.048, 0.28, 0.03, GOB1], ['head', cone4, -0.23, 0.13, -0.04, -0.25, 0.25, 1.32, 0.048, 0.28, 0.03, GOB1],
+  ['head', cone4, 0.19, 0.12, -0.02, -0.2, -0.2, -1.32, 0.028, 0.18, 0.018, GOB2], ['head', cone4, -0.19, 0.12, -0.02, -0.2, 0.2, 1.32, 0.028, 0.18, 0.018, GOB2],
+  ['head', tap, 0, 0.21, -0.03, -0.22, 0, 0, 0.155, 0.13, 0.16, GOBR], ['head', cone, 0, 0.28, -0.11, -0.85, 0, 0, 0.10, 0.18, 0.10, GOBR],
+  ['jaw', box, 0, 0, 0.075, 0, 0, 0, 0.16, 0.05, 0.12, GOB2], ['jaw', cone4, 0.048, 0.035, 0.125, 0, 0, 0, 0.018, 0.05, 0.018, BN], ['jaw', cone4, -0.048, 0.035, 0.125, 0, 0, 0, 0.018, 0.05, 0.018, BN],
+  // jointed arms, leather bracers, clawed hands, bent legs & wrapped boots
+  ...[['L', 1], ['R', -1]].flatMap(([s, k]) => [
+    ['arm' + s, cyl6, 0, -0.095, 0, 0, 0, 0, 0.052, 0.21, 0.052, GOB1], ['arm' + s, ico, 0, -0.19, 0.01, 0, 0, 0, 0.05, 0.05, 0.05, GOB2],
+    ['fore' + s, cyl6, 0, -0.09, 0, 0, 0, 0, 0.046, 0.19, 0.046, GOB1], ['fore' + s, cyl6, 0, -0.12, 0, 0, 0, 0, 0.058, 0.09, 0.058, LEATH],
+    ['fore' + s, ico, 0, -0.19, 0.01, 0, 0, 0, 0.048, 0.05, 0.048, GOB2],
+    ['leg' + s, cyl6, 0, -0.11, 0.01, -0.15, 0, 0, 0.062, 0.24, 0.062, GOB2], ['shin' + s, ico, 0, 0, 0, 0, 0, 0, 0.055, 0.055, 0.055, LEATH],
+    ['shin' + s, cyl6, 0, -0.12, -0.01, 0.12, 0, 0, 0.052, 0.24, 0.052, GOB2], ['shin' + s, box, 0, -0.24, 0.05, 0, 0, 0, 0.095, 0.065, 0.18, LEATH],
+  ]),
+  // curved notched goblin scimitar
+  ['wpn', cyl6, 0, 0, 0.0, R90, 0, 0, 0.024, 0.16, 0.024, WOOD], ['wpn', box, 0, 0, 0.09, 0, 0, 0, 0.13, 0.032, 0.035, RUST],
+  ['wpn', box, 0, 0.01, 0.26, -0.06, 0, 0, 0.022, 0.075, 0.30, RUST], ['wpn', box, 0, 0.038, 0.27, -0.06, 0, 0, 0.014, 0.024, 0.29, STEEL],
+  ['wpn', cone4, 0, 0.055, 0.45, R90 - 0.32, 0, 0, 0.02, 0.15, 0.055, STEEL],
+]);
 
-// ---- orc: hulking olive brute with jutting tusks, spiked pauldron, and massive greataxe
-const ORC1 = [0.28, 0.42, 0.17], ORC2 = [0.18, 0.28, 0.12];
-const orcDef = rigDef([['hips', '', 0, 0.62, 0], ['spine', 'hips', 0, 0.10, 0], ['head', 'spine', 0, 0.48, 0.07], ['armL', 'spine', 0.38, 0.42, 0], ['armR', 'spine', -0.38, 0.42, 0], ['wpn', 'armR', 0, -0.38, 0.04], ['legL', 'hips', 0.16, -0.02, 0], ['legR', 'hips', -0.16, -0.02, 0]], [
-  ['hips', box, 0, 0, 0, 0, 0, 0, 0.46, 0.22, 0.30, LEATH], ['hips', box, 0, 0.02, 0.16, 0, 0, 0, 0.16, 0.12, 0.04, IRON0],
-  ['spine', box, 0, 0.24, 0, 0.14, 0, 0, 0.60, 0.46, 0.36, ORC1], ['spine', box, 0, 0.24, 0.02, 0.14, 0, 0, 0.12, 0.48, 0.38, LEATH],
-  ['spine', ball, 0.35, 0.44, 0, 0, 0, -0.2, 0.20, 0.16, 0.22, IRON0], ['spine', cone4, 0.44, 0.56, 0, 0, 0, -0.5, 0.05, 0.16, 0.05, STEEL],
-  ['head', box, 0, 0.12, 0.02, 0, 0, 0, 0.28, 0.26, 0.26, ORC1], ['head', box, 0, 0.02, 0.10, 0, 0, 0, 0.26, 0.10, 0.18, ORC2],
-  ['head', cone4, 0.09, 0.08, 0.18, 0.25, 0, -0.18, 0.032, 0.12, 0.032, BN], ['head', cone4, -0.09, 0.08, 0.18, 0.25, 0, 0.18, 0.032, 0.12, 0.032, BN],
-  ['head', box, 0.075, 0.16, 0.155, 0, 0, 0, 0.05, 0.035, 0.025, [1.0, 0.42, 0.10], 2.2], ['head', box, -0.075, 0.16, 0.155, 0, 0, 0, 0.05, 0.035, 0.025, [1.0, 0.42, 0.10], 2.2],
-  ['armL', box, 0.02, -0.20, 0, 0, 0, -0.08, 0.18, 0.44, 0.18, ORC1], ['armL', box, 0.02, -0.34, 0, 0, 0, 0, 0.20, 0.14, 0.20, IRON0],
-  ['armR', box, -0.02, -0.20, 0, 0, 0, 0.08, 0.18, 0.44, 0.18, ORC1], ['armR', box, -0.02, -0.34, 0, 0, 0, 0, 0.20, 0.14, 0.20, IRON0],
-  ['wpn', cyl6, 0, 0, 0.36, R90, 0, 0, 0.04, 1.05, 0.04, WOOD], ['wpn', box, 0, 0.08, 0.72, 0, 0, 0, 0.055, 0.36, 0.30, STEEL], ['wpn', box, 0, -0.10, 0.72, 0, 0, 0, 0.055, 0.18, 0.24, IRON0],
-  ['legL', box, 0, -0.28, 0, 0, 0, 0, 0.20, 0.56, 0.22, ORC2], ['legL', box, 0, -0.54, 0.05, 0, 0, 0, 0.22, 0.12, 0.30, LEATH],
-  ['legR', box, 0, -0.28, 0, 0, 0, 0, 0.20, 0.56, 0.22, ORC2], ['legR', box, 0, -0.54, 0.05, 0, 0, 0, 0.22, 0.12, 0.30, LEATH]]);
+// ---- orc: battle-scarred heavy warlord with fur mantle, spiked iron pauldron, underbite tusks, topknot, and bearded war greataxe
+const ORC1 = [0.21, 0.28, 0.14], ORC2 = [0.13, 0.18, 0.09], OWAR = [0.36, 0.085, 0.065];
+const orcDef = rigDef([
+  ['hips', '', 0, 0.62, 0], ['spine', 'hips', 0, 0.09, 0], ['head', 'spine', 0, 0.49, 0.07], ['jaw', 'head', 0, 0.01, 0.04],
+  ['armL', 'spine', 0.36, 0.41, 0], ['foreL', 'armL', 0.02, -0.24, 0.02],
+  ['armR', 'spine', -0.36, 0.41, 0], ['foreR', 'armR', -0.02, -0.24, 0.02], ['wpn', 'foreR', 0, -0.24, 0.04],
+  ['legL', 'hips', 0.15, -0.03, 0], ['shinL', 'legL', 0, -0.29, 0], ['legR', 'hips', -0.15, -0.03, 0], ['shinR', 'legR', 0, -0.29, 0],
+], [
+  // iron-studded war belt, skull buckle, layered war-skirt & hip tassets
+  ['hips', tap, 0, -0.02, 0, 0, 0, 0, 0.33, 0.26, 0.24, LEATH], ['hips', cyl, 0, 0.05, 0, 0, 0, 0, 0.27, 0.09, 0.22, IRON0],
+  ['hips', ico, 0, 0.05, 0.225, 0, 0, 0, 0.075, 0.08, 0.05, BN], ['hips', box, 0, -0.16, 0.16, -0.08, 0, 0, 0.24, 0.28, 0.04, OWAR],
+  ['hips', box, 0.25, -0.12, 0.02, 0, 0, -0.18, 0.07, 0.24, 0.22, IRON0], ['hips', box, -0.25, -0.12, 0.02, 0, 0, 0.18, 0.07, 0.24, 0.22, IRON0],
+  // broad hunched muscular torso, pectoral ridges, diagonal studded strap, fur mantle, spiked iron pauldron
+  ['spine', tap, 0, 0.24, 0, 0.15, 0, 0, 0.38, 0.48, 0.26, ORC1], ['spine', ball, 0.13, 0.32, 0.13, 0, 0, 0, 0.14, 0.11, 0.10, ORC1], ['spine', ball, -0.13, 0.32, 0.13, 0, 0, 0, 0.14, 0.11, 0.10, ORC1],
+  ['spine', box, 0, 0.26, 0.02, 0.15, 0, 0.52, 0.56, 0.085, 0.34, LEATH], ['spine', tap, 0, 0.45, -0.05, 0.12, 0, 0, 0.46, 0.18, 0.30, FUR],
+  ['spine', box, 0, 0.16, -0.19, 0.18, 0, 0, 0.46, 0.56, 0.045, OWAR],
+  ['spine', ball, 0.34, 0.43, 0, 0, 0, -0.28, 0.20, 0.16, 0.21, IRON0], ['spine', tor, 0.34, 0.41, 0, R90, 0, -0.28, 0.19, 0.19, 0.14, STEEL],
+  ['spine', cone4, 0.44, 0.56, 0, 0, 0, -0.52, 0.042, 0.18, 0.042, STEEL], ['spine', cone4, 0.36, 0.58, 0.09, 0.35, 0, -0.25, 0.036, 0.15, 0.036, STEEL], ['spine', cone4, 0.36, 0.58, -0.09, -0.35, 0, -0.25, 0.036, 0.15, 0.036, STEEL],
+  ['spine', ball, -0.34, 0.43, 0, 0, 0, 0.25, 0.16, 0.13, 0.17, FUR],
+  // sculpted fierce orc head: rounded cranium, heavy brow, topknot, flat snout, jutting jaw + curved tusks, glowing ember eyes
+  ['head', ball, 0, 0.13, 0.01, 0, 0, 0, 0.165, 0.165, 0.17, ORC1], ['head', box, 0, 0.185, 0.09, 0.12, 0, 0, 0.26, 0.065, 0.12, ORC2],
+  ['head', box, 0, 0.11, 0.13, 0, 0, 0, 0.11, 0.055, 0.08, ORC2], ['head', cone4, 0, 0.29, -0.05, -0.55, 0, 0, 0.065, 0.20, 0.075, DARK], ['head', cyl6, 0, 0.24, -0.01, -0.2, 0, 0, 0.055, 0.04, 0.055, IRON0],
+  ['head', cone4, 0.18, 0.14, -0.01, 0, 0, -1.1, 0.038, 0.13, 0.025, ORC1], ['head', cone4, -0.18, 0.14, -0.01, 0, 0, 1.1, 0.038, 0.13, 0.025, ORC1],
+  ['head', box, 0.068, 0.145, 0.145, 0, 0, 0, 0.07, 0.048, 0.04, DARK], ['head', box, -0.068, 0.145, 0.145, 0, 0, 0, 0.07, 0.048, 0.04, DARK],
+  ['head', ico, 0.068, 0.145, 0.168, 0, 0, 0, 0.032, 0.026, 0.02, [0.95, 0.36, 0.08], 2.3], ['head', ico, -0.068, 0.145, 0.168, 0, 0, 0, 0.032, 0.026, 0.02, [0.95, 0.36, 0.08], 2.3],
+  ['jaw', box, 0, -0.01, 0.08, 0, 0, 0, 0.23, 0.085, 0.15, ORC2],
+  ['jaw', cone4, 0.082, 0.065, 0.145, 0.22, 0, -0.16, 0.030, 0.135, 0.030, BN], ['jaw', cone4, -0.082, 0.065, 0.145, 0.22, 0, 0.16, 0.030, 0.135, 0.030, BN],
+  // muscular jointed arms, iron bracers, gauntlets, armored shins & boots
+  ...[['L', 1], ['R', -1]].flatMap(([s, k]) => [
+    ['arm' + s, cyl6, 0, -0.12, 0, 0, 0, -0.06 * k, 0.095, 0.26, 0.095, ORC1], ['arm' + s, ico, 0, -0.24, 0, 0, 0, 0, 0.085, 0.085, 0.085, IRON0],
+    ['fore' + s, tap, 0, -0.11, 0, Math.PI, 0, 0, 0.10, 0.24, 0.10, ORC1], ['fore' + s, cyl6, 0, -0.14, 0, 0, 0, 0, 0.11, 0.15, 0.11, IRON0],
+    ['fore' + s, ball, 0, -0.24, 0.01, 0, 0, 0, 0.08, 0.075, 0.08, ORC2],
+    ['leg' + s, cyl6, 0, -0.15, 0, 0, 0, 0, 0.105, 0.32, 0.11, ORC2], ['shin' + s, ico, 0, 0, 0.04, 0, 0, 0, 0.085, 0.085, 0.08, IRON0],
+    ['shin' + s, cyl6, 0, -0.15, 0, 0, 0, 0, 0.095, 0.30, 0.10, IRON0], ['shin' + s, box, 0, -0.30, 0.055, 0, 0, 0, 0.16, 0.10, 0.27, LEATH],
+  ]),
+  // bearded crescent war greataxe with honed steel edge and back-spike
+  ['wpn', cyl6, 0, 0, 0.34, R90, 0, 0, 0.036, 1.18, 0.036, WOOD], ['wpn', cyl6, 0, 0, -0.22, R90, 0, 0, 0.05, 0.09, 0.05, IRON0],
+  ['wpn', box, 0, 0, 0.72, 0, 0, 0, 0.09, 0.12, 0.16, IRON0],
+  ['wpn', box, 0, 0.14, 0.72, 0, 0, 0, 0.04, 0.24, 0.26, IRON0], ['wpn', box, 0, 0.25, 0.74, 0.28, 0, 0, 0.025, 0.11, 0.34, STEEL],
+  ['wpn', cone4, 0, 0.18, 0.90, R90 - 0.35, 0, 0, 0.02, 0.18, 0.12, STEEL], ['wpn', cone4, 0, 0.18, 0.56, -R90 + 0.35, 0, 0, 0.02, 0.16, 0.10, STEEL],
+  ['wpn', cone4, 0, -0.14, 0.73, Math.PI, 0, 0, 0.035, 0.20, 0.06, STEEL],
+]);
 
-// ---- gargoyle: hovering horned stone sentinel with wide jagged wings
-const GAR1 = [0.40, 0.43, 0.50], GAR2 = [0.24, 0.27, 0.33];
-const gargoyleDef = rigDef([['hips', '', 0, 0.42, 0], ['spine', 'hips', 0, 0.10, 0], ['head', 'spine', 0, 0.42, 0.08], ['wingL', 'spine', 0.22, 0.36, -0.12], ['tipL', 'wingL', 0.48, 0.12, -0.04], ['wingR', 'spine', -0.22, 0.36, -0.12], ['tipR', 'wingR', -0.48, 0.12, -0.04], ['armL', 'spine', 0.28, 0.32, 0.04], ['armR', 'spine', -0.28, 0.32, 0.04], ['tail', 'hips', 0, -0.04, -0.16]], [
-  ['hips', box, 0, 0, 0, 0, 0, 0, 0.30, 0.20, 0.24, GAR2],
-  ['spine', box, 0, 0.20, 0, 0.24, 0, 0, 0.42, 0.38, 0.28, GAR1], ['spine', box, 0, 0.34, -0.12, 0.2, 0, 0, 0.34, 0.18, 0.14, GAR2],
-  ['head', box, 0, 0.10, 0.04, 0, 0, 0, 0.24, 0.22, 0.24, GAR1], ['head', cone4, 0.10, 0.24, -0.02, -0.35, 0, -0.35, 0.045, 0.22, 0.045, GAR2], ['head', cone4, -0.10, 0.24, -0.02, -0.35, 0, 0.35, 0.045, 0.22, 0.045, GAR2],
-  ['head', box, 0.065, 0.12, 0.165, 0, 0, 0, 0.05, 0.036, 0.025, [1.0, 0.72, 0.15], 2.3], ['head', box, -0.065, 0.12, 0.165, 0, 0, 0, 0.05, 0.036, 0.025, [1.0, 0.72, 0.15], 2.3],
-  ['wingL', box, 0.24, 0.06, -0.02, 0.12, 0, 0.22, 0.50, 0.28, 0.05, GAR2], ['tipL', box, 0.24, -0.02, 0, 0.1, 0, -0.22, 0.52, 0.22, 0.04, GAR1],
-  ['wingR', box, -0.24, 0.06, -0.02, 0.12, 0, -0.22, 0.50, 0.28, 0.05, GAR2], ['tipR', box, -0.24, -0.02, 0, 0.1, 0, 0.22, 0.52, 0.22, 0.04, GAR1],
-  ['armL', box, 0, -0.18, 0.04, -0.25, 0, -0.1, 0.13, 0.38, 0.13, GAR1], ['armR', box, 0, -0.18, 0.04, -0.25, 0, 0.1, 0.13, 0.38, 0.13, GAR1],
-  ['tail', cyl6, 0, -0.06, -0.24, R90 - 0.35, 0, 0, 0.05, 0.48, 0.05, GAR2], ['tail', cone4, 0, -0.02, -0.48, -R90, 0, 0, 0.08, 0.16, 0.08, GAR1]]);
+// ---- gargoyle: gothic winged granite sentinel with sculpted rock anatomy, ribbed bat-stone wings, curved horns, talons, and spade tail
+const GAR1 = [0.34, 0.36, 0.40], GAR2 = [0.19, 0.21, 0.25], GARM = [0.22, 0.27, 0.21], GRUNE = [0.95, 0.56, 0.12];
+const gargoyleDef = rigDef([
+  ['hips', '', 0, 0.44, 0], ['spine', 'hips', 0, 0.08, 0], ['head', 'spine', 0, 0.41, 0.09], ['jaw', 'head', 0, 0, 0.05],
+  ['wingL', 'spine', 0.18, 0.34, -0.12], ['tipL', 'wingL', 0.46, 0.16, -0.04],
+  ['wingR', 'spine', -0.18, 0.34, -0.12], ['tipR', 'wingR', -0.46, 0.16, -0.04],
+  ['armL', 'spine', 0.27, 0.33, 0.04], ['foreL', 'armL', 0.02, -0.22, 0.04],
+  ['armR', 'spine', -0.27, 0.33, 0.04], ['foreR', 'armR', -0.02, -0.22, 0.04],
+  ['legL', 'hips', 0.14, -0.04, 0.02], ['legR', 'hips', -0.14, -0.04, 0.02],
+  ['tail1', 'hips', 0, -0.02, -0.15], ['tail2', 'tail1', 0, -0.04, -0.32],
+], [
+  // crouched granite pelvis & carved loincloth
+  ['hips', SH.rock, 0, 0, 0, 0, 0.3, 0, 0.23, 0.16, 0.19, GAR2], ['hips', box, 0, -0.12, 0.12, -0.15, 0, 0, 0.17, 0.22, 0.04, GAR1],
+  // muscular crouched stone torso, rib ridges, spine crest, subtle glowing chest rune fissure, mossy shoulder boulders
+  ['spine', tap, 0, 0.21, 0, 0.26, 0, 0, 0.28, 0.42, 0.22, GAR1], ['spine', SH.rock, 0.24, 0.36, 0, 0.2, 0.4, -0.25, 0.15, 0.13, 0.15, GARM], ['spine', SH.rock, -0.24, 0.36, 0, -0.2, -0.4, 0.25, 0.15, 0.13, 0.15, GAR1],
+  ['spine', ico, 0, 0.24, 0.145, 0, 0, 0, 0.06, 0.10, 0.035, GRUNE, 2.0],
+  ['spine', cone4, 0, 0.36, -0.14, -0.7, 0, 0, 0.045, 0.15, 0.055, GAR2], ['spine', cone4, 0, 0.22, -0.15, -0.9, 0, 0, 0.04, 0.13, 0.05, GAR2],
+  // fierce sculpted gothic head: rock cranium, brow crest, pointed ears, 2-segment curved horns, snarling fanged jaw, burning amber eyes
+  ['head', SH.rock, 0, 0.11, 0.02, 0, 0.2, 0, 0.17, 0.16, 0.18, GAR1], ['head', box, 0, 0.155, 0.10, 0.15, 0, 0, 0.22, 0.05, 0.11, GAR2],
+  ['head', cone4, 0.11, 0.24, -0.02, -0.45, 0, -0.45, 0.048, 0.22, 0.048, GAR2], ['head', cone4, 0.18, 0.36, -0.12, -0.95, 0, -0.25, 0.032, 0.20, 0.032, GAR1],
+  ['head', cone4, -0.11, 0.24, -0.02, -0.45, 0, 0.45, 0.048, 0.22, 0.048, GAR2], ['head', cone4, -0.18, 0.36, -0.12, -0.95, 0, 0.25, 0.032, 0.20, 0.032, GAR1],
+  ['head', cone4, 0.16, 0.13, -0.02, -0.2, 0, -1.25, 0.035, 0.16, 0.025, GAR1], ['head', cone4, -0.16, 0.13, -0.02, -0.2, 0, 1.25, 0.035, 0.16, 0.025, GAR1],
+  ['head', box, 0.06, 0.12, 0.145, 0, 0, 0, 0.062, 0.048, 0.04, DARK], ['head', box, -0.06, 0.12, 0.145, 0, 0, 0, 0.062, 0.048, 0.04, DARK],
+  ['head', ico, 0.06, 0.12, 0.168, 0, 0, 0, 0.032, 0.028, 0.02, GRUNE, 2.5], ['head', ico, -0.06, 0.12, 0.168, 0, 0, 0, 0.032, 0.028, 0.02, GRUNE, 2.5],
+  ['jaw', box, 0, 0, 0.08, 0.08, 0, 0, 0.17, 0.055, 0.14, GAR2], ['jaw', cone4, 0.052, 0.038, 0.14, 0, 0, 0, 0.018, 0.055, 0.018, GAR1], ['jaw', cone4, -0.052, 0.038, 0.14, 0, 0, 0, 0.018, 0.055, 0.018, GAR1],
+  // ribbed gothic stone bat-wings (leading arm bone, thumb claw, fanning ribs, sculpted membrane panels)
+  ...[['L', 1], ['R', -1]].flatMap(([s, k]) => [
+    ['wing' + s, cyl6, 0.24 * k, 0.09, -0.02, 0, 0, -R90 + 0.32 * k, 0.034, 0.50, 0.034, GAR2],
+    ['wing' + s, cone4, 0.45 * k, 0.21, 0.02, 0.3, 0, -0.25 * k, 0.028, 0.13, 0.028, GAR1],
+    ['wing' + s, box, 0.23 * k, -0.03, -0.06, 0.16, 0, 0.22 * k, 0.46, 0.28, 0.03, GAR1],
+    ['wing' + s, cyl6, 0.26 * k, -0.05, -0.05, 0.16, 0, 0.55 * k, 0.022, 0.36, 0.022, GAR2],
+    ['tip' + s, cyl6, 0.24 * k, -0.03, -0.02, 0, -0.18 * k, -R90 - 0.22 * k, 0.026, 0.50, 0.026, GAR2],
+    ['tip' + s, cyl6, 0.14 * k, -0.17, -0.07, 0.12, -0.16 * k, 0.35 * k, 0.022, 0.38, 0.022, GAR2],
+    ['tip' + s, box, 0.23 * k, -0.12, -0.06, 0.12, -0.18 * k, -0.18 * k, 0.48, 0.24, 0.024, GAR2],
+    ['tip' + s, cone4, 0.48 * k, -0.10, -0.08, 0, -0.2 * k, -R90 - 0.15 * k, 0.045, 0.18, 0.022, GAR1],
+    // muscular taloned arms & tucked crouched hind legs
+    ['arm' + s, cyl6, 0, -0.11, 0.02, -0.18, 0, -0.08 * k, 0.072, 0.24, 0.072, GAR1],
+    ['fore' + s, cyl6, 0, -0.11, 0.03, -0.26, 0, 0, 0.065, 0.22, 0.065, GAR2],
+    ['fore' + s, cone4, 0.03 * k, -0.24, 0.08, Math.PI - 0.35, 0, 0, 0.02, 0.09, 0.02, GAR1], ['fore' + s, cone4, -0.03 * k, -0.24, 0.08, Math.PI - 0.35, 0, 0, 0.02, 0.09, 0.02, GAR1],
+    ['leg' + s, cyl6, 0, -0.12, 0.04, -0.55, 0, -0.1 * k, 0.075, 0.26, 0.08, GAR2], ['leg' + s, cyl6, 0, -0.26, -0.04, 0.55, 0, 0, 0.058, 0.24, 0.06, GAR1],
+    ['leg' + s, cone4, 0, -0.35, 0.06, R90 + 0.25, 0, 0, 0.035, 0.12, 0.03, GAR2],
+  ]),
+  // 2-segment stone tail with barbed spade tip
+  ['tail1', cyl6, 0, -0.02, -0.16, R90 - 0.12, 0, 0, 0.042, 0.34, 0.042, GAR2],
+  ['tail2', cyl6, 0, 0.02, -0.16, R90 + 0.18, 0, 0, 0.032, 0.32, 0.032, GAR1],
+  ['tail2', cone4, 0, 0.06, -0.36, -R90 + 0.2, 0, 0, 0.075, 0.17, 0.032, GAR2],
+]);
 
-// ---- dungeon viper (snake): coiled emerald serpent with flared cobra hood and undulating tail
-const SNK1 = [0.16, 0.50, 0.22], SNK2 = [0.68, 0.56, 0.20];
-const snakeDef = rigDef([['body', '', 0, 0.14, 0], ['neck', 'body', 0, 0.12, 0.18], ['head', 'neck', 0, 0.34, 0.08], ['t1', 'body', 0, 0, -0.22], ['t2', 't1', 0, -0.01, -0.28], ['t3', 't2', 0, -0.01, -0.26]], [
-  ['body', ball, 0, 0, 0, 0, 0, 0, 0.20, 0.14, 0.24, SNK1], ['body', box, 0, -0.04, 0.04, 0, 0, 0, 0.16, 0.08, 0.26, SNK2],
-  ['neck', cyl6, 0, 0.18, 0.02, 0.22, 0, 0, 0.10, 0.38, 0.10, SNK1], ['neck', box, 0, 0.22, 0.06, 0.22, 0, 0, 0.32, 0.24, 0.055, SNK1], ['neck', box, 0, 0.22, 0.085, 0.22, 0, 0, 0.18, 0.18, 0.03, SNK2],
-  ['head', box, 0, 0.04, 0.08, 0, 0, 0, 0.16, 0.10, 0.22, SNK1], ['head', box, 0.065, 0.07, 0.13, 0, 0, 0, 0.04, 0.035, 0.035, [1.0, 0.18, 0.10], 2.4], ['head', box, -0.065, 0.07, 0.13, 0, 0, 0, 0.04, 0.035, 0.035, [1.0, 0.18, 0.10], 2.4],
-  ['head', box, 0, 0.01, 0.25, 0, 0, 0, 0.035, 0.018, 0.14, [0.95, 0.16, 0.18], 1.4],
-  ['t1', cyl6, 0, 0, -0.14, R90, 0, 0, 0.12, 0.30, 0.10, SNK1], ['t2', cyl6, 0, 0, -0.13, R90, 0, 0, 0.09, 0.28, 0.08, SNK2], ['t3', cone, 0, 0, -0.13, -R90, 0, 0, 0.065, 0.26, 0.065, SNK1]]);
+// ---- dungeon viper (snake): sinuous emerald-and-ochre giant cobra with dorsal ridge, patterned hood, hinged fanged jaw, forked tongue, and 4-segment undulating tail
+const SNK1 = [0.13, 0.30, 0.15], SNK2 = [0.48, 0.39, 0.16], SNK3 = [0.07, 0.17, 0.09], SEYE = [0.95, 0.18, 0.06];
+const snakeDef = rigDef([
+  ['body', '', 0, 0.13, 0], ['neck1', 'body', 0, 0.10, 0.18], ['neck2', 'neck1', 0, 0.24, 0.06],
+  ['head', 'neck2', 0, 0.20, 0.06], ['jaw', 'head', 0, -0.02, 0.05],
+  ['t1', 'body', 0, -0.01, -0.22], ['t2', 't1', 0, -0.01, -0.28], ['t3', 't2', 0, -0.01, -0.26], ['t4', 't3', 0, 0, -0.22],
+], [
+  // coiled muscular base + belly scale plates + dorsal ridge spines
+  ['body', tor, 0, -0.02, -0.02, R90, 0, 0, 0.24, 0.24, 0.18, SNK1], ['body', ball, 0, 0.02, 0.05, 0, 0, 0, 0.19, 0.14, 0.22, SNK1],
+  ['body', box, 0, -0.05, 0.08, 0, 0, 0, 0.14, 0.06, 0.22, SNK2], ['body', cone4, 0, 0.14, 0.02, -0.3, 0, 0, 0.035, 0.09, 0.08, SNK3],
+  // 2-stage rising cobra neck + curved flared cobra hood with gold rib stripes & dark rear spectacle marks
+  ['neck1', cyl12, 0, 0.13, 0.02, 0.24, 0, 0, 0.105, 0.28, 0.095, SNK1], ['neck1', box, 0, 0.12, 0.095, 0.24, 0, 0, 0.095, 0.24, 0.03, SNK2],
+  ['neck2', cyl12, 0, 0.10, 0.02, 0.12, 0, 0, 0.088, 0.24, 0.085, SNK1],
+  ['neck2', ball, 0.14, 0.08, 0.01, 0.12, -0.25, -0.18, 0.12, 0.19, 0.042, SNK1], ['neck2', ball, -0.14, 0.08, 0.01, 0.12, 0.25, 0.18, 0.12, 0.19, 0.042, SNK1],
+  ['neck2', box, 0, 0.08, 0.065, 0.12, 0, 0, 0.24, 0.20, 0.03, SNK2], ['neck2', box, 0, 0.13, 0.082, 0.12, 0, 0, 0.18, 0.028, 0.015, SNK3], ['neck2', box, 0, 0.04, 0.082, 0.12, 0, 0, 0.16, 0.028, 0.015, SNK3],
+  ['neck2', ico, 0.09, 0.09, -0.04, 0, 0, 0, 0.045, 0.05, 0.02, SNK2], ['neck2', ico, -0.09, 0.09, -0.04, 0, 0, 0, 0.045, 0.05, 0.02, SNK2],
+  // angular diamond viper head, flared brow scales, glowing crimson eyes, hinged jaw, curved white venom fangs, forked scarlet tongue
+  ['head', cone4, 0, 0.045, 0.14, R90, 0.785, 0, 0.135, 0.26, 0.085, SNK1], ['head', ball, 0, 0.04, 0.03, 0, 0, 0, 0.115, 0.075, 0.11, SNK3],
+  ['head', box, 0.075, 0.078, 0.10, 0.1, 0.22, -0.25, 0.055, 0.028, 0.10, SNK3], ['head', box, -0.075, 0.078, 0.10, 0.1, -0.22, 0.25, 0.055, 0.028, 0.10, SNK3],
+  ['head', ico, 0.07, 0.062, 0.125, 0, 0, 0, 0.032, 0.026, 0.028, SEYE, 2.4], ['head', ico, -0.07, 0.062, 0.125, 0, 0, 0, 0.032, 0.026, 0.028, SEYE, 2.4],
+  ['head', cone4, 0.048, -0.01, 0.19, Math.PI + 0.15, 0, 0, 0.016, 0.078, 0.016, BN], ['head', cone4, -0.048, -0.01, 0.19, Math.PI + 0.15, 0, 0, 0.016, 0.078, 0.016, BN],
+  ['jaw', cone4, 0, -0.01, 0.09, R90, 0.785, 0, 0.095, 0.20, 0.048, SNK2],
+  ['jaw', box, 0, 0.01, 0.18, 0, 0, 0, 0.018, 0.012, 0.10, [0.78, 0.10, 0.12], 0.9],
+  ['jaw', box, 0.022, 0.01, 0.25, 0, 0.45, 0, 0.014, 0.01, 0.065, [0.78, 0.10, 0.12], 0.9], ['jaw', box, -0.022, 0.01, 0.25, 0, -0.45, 0, 0.014, 0.01, 0.065, [0.78, 0.10, 0.12], 0.9],
+  // 4-segment tapered banded undulating tail + sharp tail spine
+  ['t1', cyl12, 0, 0, -0.14, R90, 0, 0, 0.115, 0.30, 0.095, SNK1], ['t1', cyl6, 0, 0.02, -0.14, R90, 0, 0, 0.055, 0.10, 0.09, SNK3],
+  ['t2', cyl12, 0, 0, -0.13, R90, 0, 0, 0.092, 0.28, 0.078, SNK2], ['t2', cyl6, 0, 0.02, -0.13, R90, 0, 0, 0.045, 0.12, 0.075, SNK1],
+  ['t3', cyl6, 0, 0, -0.12, R90, 0, 0, 0.068, 0.25, 0.058, SNK1], ['t4', cone, 0, 0, -0.11, -R90, 0, 0, 0.052, 0.24, 0.048, SNK2],
+]);
 
-// ---- ghost: floating cyan spectral wraith with hollow hood and glowing phantom eyes
-const GHO1 = [0.46, 0.80, 0.96], GHO2 = [0.22, 0.48, 0.68], GHOE = [0.45, 0.98, 1.0];
-const ghostDef = rigDef([['hips', '', 0, 0.56, 0], ['skirt', 'hips', 0, -0.08, 0], ['spine', 'hips', 0, 0.10, 0], ['head', 'spine', 0, 0.44, 0.02], ['armL', 'spine', 0.24, 0.34, 0.02], ['armR', 'spine', -0.24, 0.34, 0.02], ['tail', 'skirt', 0, -0.26, -0.06]], [
-  ['skirt', cone, 0, -0.18, 0, Math.PI, 0, 0, 0.26, 0.46, 0.24, GHO2, 0.35], ['tail', cone, 0, -0.14, -0.06, Math.PI + 0.35, 0, 0, 0.14, 0.34, 0.14, GHO1, 0.6],
-  ['spine', tap, 0, 0.22, 0, 0, 0, 0, 0.24, 0.42, 0.20, GHO1, 0.45], ['spine', ico, 0, 0.24, 0.11, 0, 0, 0, 0.09, 0.12, 0.06, GHOE, 2.2],
-  ['head', ball, 0, 0.12, 0, 0, 0, 0, 0.17, 0.18, 0.18, GHO1, 0.45], ['head', box, 0, 0.10, 0.12, 0, 0, 0, 0.17, 0.15, 0.10, [0.05, 0.08, 0.14]],
-  ['head', box, 0.055, 0.12, 0.175, 0, 0, 0, 0.045, 0.04, 0.025, GHOE, 2.6], ['head', box, -0.055, 0.12, 0.175, 0, 0, 0, 0.045, 0.04, 0.025, GHOE, 2.6],
-  ['armL', cone, 0.04, -0.16, 0.06, -0.45, 0, -0.15, 0.08, 0.38, 0.08, GHO1, 0.5], ['armR', cone, -0.04, -0.16, 0.06, -0.45, 0, 0.15, 0.08, 0.38, 0.08, GHO1, 0.5]]);
+// ---- ghost: haunting chained spectral reaper in deep midnight-teal burial shroud with glowing cyan soul-ribcage, iron shackles, skeletal talons, and orbiting wisps
+const GHO1 = [0.16, 0.34, 0.44], GHO2 = [0.07, 0.15, 0.22], GHO3 = [0.34, 0.62, 0.74], GHOE = [0.35, 0.92, 1.0];
+const ghostDef = rigDef([
+  ['hips', '', 0, 0.56, 0], ['skirt', 'hips', 0, -0.05, 0], ['spine', 'hips', 0, 0.09, 0], ['halo', 'spine', 0, 0.34, -0.06],
+  ['head', 'spine', 0, 0.45, 0.03], ['armL', 'spine', 0.24, 0.36, 0.02], ['foreL', 'armL', 0, -0.20, 0.04],
+  ['armR', 'spine', -0.24, 0.36, 0.02], ['foreR', 'armR', 0, -0.20, 0.04], ['tail1', 'skirt', 0, -0.32, -0.05], ['tail2', 'tail1', 0, -0.20, -0.08],
+], [
+  // tattered hanging burial shroud + 5 jagged hem tatters + 2-segment spectral mist trail
+  ['hips', tap, 0, 0.04, 0, 0, 0, 0, 0.22, 0.24, 0.19, GHO2, 0.06],
+  ['skirt', flare, 0, -0.22, 0, Math.PI, 0, 0, 0.29, 0.46, 0.26, GHO2, 0.08],
+  ...[[-0.19, -0.08, 0.2], [0.19, -0.08, -0.2], [0, -0.18, 0], [-0.12, 0.14, 0.12], [0.12, 0.14, -0.12]].map(([x, z, rz]) => ['skirt', cone4, x, -0.44, z, Math.PI + 0.15, 0, rz, 0.075, 0.28, 0.06, GHO1, 0.14]),
+  ['tail1', cone, 0, -0.12, -0.05, Math.PI + 0.32, 0, 0, 0.14, 0.34, 0.13, GHO1, 0.18],
+  ['tail2', cone, 0, -0.12, -0.06, Math.PI + 0.55, 0, 0, 0.08, 0.28, 0.08, GHO3, 0.28],
+  // draped mantle torso with torn front revealing ghostly ribcage & glowing cyan soul core
+  ['spine', tap, 0, 0.22, -0.01, 0, 0, 0, 0.22, 0.42, 0.19, GHO1, 0.10], ['spine', tap, 0, 0.43, -0.02, 0, 0, 0, 0.36, 0.16, 0.25, GHO2, 0.06],
+  ['spine', box, 0, 0.24, 0.11, 0, 0, 0, 0.17, 0.26, 0.05, [0.04, 0.08, 0.12]],
+  ['spine', ico, 0, 0.25, 0.135, 0, 0, 0, 0.075, 0.105, 0.045, GHOE, 2.3],
+  ...[0.17, 0.24, 0.31].map(y => ['spine', box, 0, y, 0.15, 0, 0, 0, 0.19, 0.024, 0.025, GHO3, 0.32]),
+  ['spine', box, 0, 0.10, -0.17, 0.14, 0, 0, 0.42, 0.66, 0.035, GHO2, 0.06],
+  // deep swept-back reaper hood framing pitch-black void, eerie pale jaw-mask, and piercing cyan eyes
+  ['head', tap, 0, 0.16, -0.02, -0.12, 0, 0, 0.21, 0.30, 0.23, GHO1, 0.12], ['head', cone, 0, 0.36, -0.12, -0.68, 0, 0, 0.15, 0.32, 0.16, GHO2, 0.08],
+  ['head', ball, 0, 0.12, 0.03, 0, 0, 0, 0.12, 0.135, 0.12, [0.03, 0.05, 0.09]],
+  ['head', box, 0, 0.025, 0.11, 0.1, 0, 0, 0.12, 0.045, 0.06, GHO3, 0.28],
+  ['head', ico, 0.052, 0.135, 0.142, 0, 0, 0, 0.032, 0.032, 0.022, GHOE, 2.6], ['head', ico, -0.052, 0.135, 0.142, 0, 0, 0, 0.032, 0.032, 0.022, GHOE, 2.6],
+  // tattered sleeves, iron shackles + hanging chains, and elongated skeletal claw fingers
+  ...[['L', 1], ['R', -1]].flatMap(([s, k]) => [
+    ['arm' + s, flare, 0, -0.11, 0, Math.PI, 0, 0, 0.105, 0.24, 0.105, GHO1, 0.10],
+    ['fore' + s, cyl6, 0, -0.10, 0.02, -0.2, 0, 0, 0.036, 0.22, 0.036, GHO3, 0.22],
+    ['fore' + s, tor, 0, -0.14, 0.03, R90, 0, 0, 0.058, 0.058, 0.09, IRON0], ['fore' + s, tor, 0, -0.23, 0.01, 0, 0.3, 0, 0.034, 0.042, 0.05, IRON0], ['fore' + s, tor, 0, -0.30, 0.0, 0, 1.2, 0, 0.032, 0.04, 0.05, IRON0],
+    ['fore' + s, cone4, 0.03 * k, -0.24, 0.07, Math.PI - 0.35, 0, 0, 0.015, 0.11, 0.015, GHO3, 0.35],
+    ['fore' + s, cone4, 0, -0.25, 0.08, Math.PI - 0.35, 0, 0, 0.015, 0.12, 0.015, GHO3, 0.35],
+    ['fore' + s, cone4, -0.03 * k, -0.24, 0.07, Math.PI - 0.35, 0, 0, 0.015, 0.10, 0.015, GHO3, 0.35],
+  ]),
+  // 3 orbiting spectral will-o'-wisp motes
+  ...[0, 1, 2].map(k => { const a = k * TAU / 3; return ['halo', ico, Math.cos(a) * 0.38, Math.sin(a * 2) * 0.06, Math.sin(a) * 0.38, 0, 0, 0, 0.042, 0.058, 0.042, GHOE, 2.2]; }),
+]);
 
-// ---- demon: tall crimson hellfiend with curved obsidian horns, magma core, and devil wings
-const DEM1 = [0.60, 0.12, 0.10], DEM2 = [0.24, 0.08, 0.09], HORN = [0.10, 0.09, 0.11], MAG = [1.0, 0.48, 0.08];
-const demonDef = rigDef([['hips', '', 0, 0.66, 0], ['spine', 'hips', 0, 0.10, 0], ['head', 'spine', 0, 0.52, 0.04], ['wingL', 'spine', 0.24, 0.42, -0.14], ['wingR', 'spine', -0.24, 0.42, -0.14], ['armL', 'spine', 0.34, 0.44, 0], ['armR', 'spine', -0.34, 0.44, 0], ['legL', 'hips', 0.15, -0.02, 0], ['legR', 'hips', -0.15, -0.02, 0], ['tail', 'hips', 0, -0.02, -0.18]], [
-  ['hips', box, 0, 0, 0, 0, 0, 0, 0.40, 0.20, 0.26, DEM2],
-  ['spine', box, 0, 0.26, 0, 0.10, 0, 0, 0.52, 0.48, 0.32, DEM1], ['spine', ico, 0, 0.28, 0.17, 0, 0, 0, 0.12, 0.16, 0.06, MAG, 2.4],
-  ['head', box, 0, 0.12, 0.02, 0, 0, 0, 0.24, 0.24, 0.24, DEM1],
-  ['head', cone4, 0.13, 0.26, -0.02, -0.25, 0, -0.55, 0.05, 0.28, 0.05, HORN], ['head', cone4, -0.13, 0.26, -0.02, -0.25, 0, 0.55, 0.05, 0.28, 0.05, HORN],
-  ['head', cone4, 0.21, 0.36, -0.06, 0.35, 0, -0.18, 0.036, 0.20, 0.036, HORN], ['head', cone4, -0.21, 0.36, -0.06, 0.35, 0, 0.18, 0.036, 0.20, 0.036, HORN],
-  ['head', box, 0.065, 0.14, 0.145, 0, 0, 0, 0.05, 0.036, 0.025, MAG, 2.6], ['head', box, -0.065, 0.14, 0.145, 0, 0, 0, 0.05, 0.036, 0.025, MAG, 2.6],
-  ['wingL', box, 0.34, 0.10, -0.04, 0.15, 0, 0.32, 0.68, 0.34, 0.045, DEM2], ['wingL', box, 0.36, 0.26, -0.04, 0.15, 0, 0.32, 0.68, 0.05, 0.06, HORN],
-  ['wingR', box, -0.34, 0.10, -0.04, 0.15, 0, -0.32, 0.68, 0.34, 0.045, DEM2], ['wingR', box, -0.36, 0.26, -0.04, 0.15, 0, -0.32, 0.68, 0.05, 0.06, HORN],
-  ['armL', box, 0.02, -0.22, 0, 0, 0, -0.08, 0.15, 0.46, 0.15, DEM1], ['armL', ico, 0.03, -0.46, 0.05, 0, 0, 0, 0.09, 0.10, 0.11, MAG, 1.8],
-  ['armR', box, -0.02, -0.22, 0, 0, 0, 0.08, 0.15, 0.46, 0.15, DEM1], ['armR', ico, -0.03, -0.46, 0.05, 0, 0, 0, 0.09, 0.10, 0.11, MAG, 1.8],
-  ['legL', box, 0, -0.30, 0, 0, 0, 0, 0.16, 0.60, 0.18, DEM2], ['legL', box, 0, -0.58, 0.05, 0, 0, 0, 0.18, 0.10, 0.26, HORN],
-  ['legR', box, 0, -0.30, 0, 0, 0, 0, 0.16, 0.60, 0.18, DEM2], ['legR', box, 0, -0.58, 0.05, 0, 0, 0, 0.18, 0.10, 0.26, HORN],
-  ['tail', cyl6, 0, -0.04, -0.28, R90 - 0.25, 0, 0, 0.04, 0.56, 0.04, DEM2], ['tail', cone4, 0, 0.04, -0.56, -R90, 0, 0, 0.09, 0.16, 0.09, HORN]]);
+// ---- demon: tall volcanic hellfiend with dark crimson anatomy, sweeping curved obsidian horns, articulated ribbed devil wings, magma spine/core, digitigrade hooves, and barbed tail
+const DEM1 = [0.36, 0.085, 0.075], DEM2 = [0.16, 0.055, 0.065], HORN = [0.09, 0.08, 0.10], HELL = [0.32, 0.24, 0.18], MAG = [1.0, 0.44, 0.06];
+const demonDef = rigDef([
+  ['hips', '', 0, 0.66, 0], ['spine', 'hips', 0, 0.10, 0], ['head', 'spine', 0, 0.52, 0.05], ['jaw', 'head', 0, 0, 0.04],
+  ['wingL', 'spine', 0.20, 0.42, -0.14], ['tipL', 'wingL', 0.52, 0.18, -0.06],
+  ['wingR', 'spine', -0.20, 0.42, -0.14], ['tipR', 'wingR', -0.52, 0.18, -0.06],
+  ['armL', 'spine', 0.34, 0.44, 0], ['foreL', 'armL', 0.02, -0.25, 0.02],
+  ['armR', 'spine', -0.34, 0.44, 0], ['foreR', 'armR', -0.02, -0.25, 0.02],
+  ['legL', 'hips', 0.15, -0.02, 0], ['shinL', 'legL', 0, -0.32, -0.04], ['legR', 'hips', -0.15, -0.02, 0], ['shinR', 'legR', 0, -0.32, -0.04],
+  ['tail1', 'hips', 0, -0.02, -0.16], ['tail2', 'tail1', 0, -0.02, -0.34],
+], [
+  // obsidian war-belt, bronze skull-chain, tattered hell-loincloth
+  ['hips', tap, 0, -0.02, 0, 0, 0, 0, 0.28, 0.24, 0.22, DEM2], ['hips', cyl, 0, 0.05, 0, 0, 0, 0, 0.24, 0.075, 0.19, HELL],
+  ['hips', box, 0, -0.18, 0.14, -0.1, 0, 0, 0.20, 0.30, 0.035, DEM2], ['hips', box, 0, -0.16, 0.16, -0.1, 0, 0, 0.07, 0.26, 0.02, HELL],
+  // sculpted V-tapered demonic torso, dark chitin chest plates, glowing magma core & dorsal volcanic spine spikes
+  ['spine', tap, 0, 0.26, 0, 0.10, 0, 0, 0.34, 0.50, 0.24, DEM1], ['spine', ball, 0.12, 0.35, 0.11, 0, 0, 0, 0.13, 0.11, 0.10, DEM1], ['spine', ball, -0.12, 0.35, 0.11, 0, 0, 0, 0.13, 0.11, 0.10, DEM1],
+  ['spine', box, 0, 0.30, 0.145, 0, 0, 0.785, 0.16, 0.16, 0.04, HORN], ['spine', ico, 0, 0.30, 0.175, 0, 0, 0, 0.085, 0.115, 0.045, MAG, 2.5],
+  ['spine', cone4, 0, 0.44, -0.14, -0.65, 0, 0, 0.045, 0.17, 0.06, HORN], ['spine', cone4, 0, 0.28, -0.15, -0.8, 0, 0, 0.04, 0.15, 0.055, HORN], ['spine', ico, 0, 0.34, -0.145, 0, 0, 0, 0.055, 0.10, 0.035, MAG, 2.1],
+  ['spine', ball, 0.32, 0.46, 0, 0, 0, -0.25, 0.15, 0.13, 0.16, HORN], ['spine', cone4, 0.39, 0.58, 0, 0, 0, -0.45, 0.038, 0.16, 0.038, HORN],
+  ['spine', ball, -0.32, 0.46, 0, 0, 0, 0.25, 0.15, 0.13, 0.16, HORN], ['spine', cone4, -0.39, 0.58, 0, 0, 0, 0.45, 0.038, 0.16, 0.038, HORN],
+  // sculpted demonic skull-head: cranium, horned brow, 3-segment sweeping curved obsidian horns, snarling fanged jaw, magma eyes
+  ['head', ball, 0, 0.12, 0.02, 0, 0, 0, 0.155, 0.16, 0.165, DEM1], ['head', box, 0, 0.17, 0.095, 0.15, 0, 0, 0.23, 0.055, 0.11, DEM2],
+  ['head', cone4, 0.11, 0.24, 0.0, -0.15, 0, -0.65, 0.052, 0.22, 0.052, HORN], ['head', cone4, 0.22, 0.34, -0.06, -0.42, 0, -0.35, 0.04, 0.24, 0.04, HORN], ['head', cone4, 0.27, 0.49, -0.11, 0.18, 0, 0.10, 0.028, 0.18, 0.028, HORN],
+  ['head', cone4, -0.11, 0.24, 0.0, -0.15, 0, 0.65, 0.052, 0.22, 0.052, HORN], ['head', cone4, -0.22, 0.34, -0.06, -0.42, 0, 0.35, 0.04, 0.24, 0.04, HORN], ['head', cone4, -0.27, 0.49, -0.11, 0.18, 0, -0.10, 0.028, 0.18, 0.028, HORN],
+  ['head', cone4, 0.16, 0.13, -0.01, 0, 0, -1.2, 0.032, 0.14, 0.024, DEM1], ['head', cone4, -0.16, 0.13, -0.01, 0, 0, 1.2, 0.032, 0.14, 0.024, DEM1],
+  ['head', box, 0.062, 0.135, 0.145, 0, 0, 0, 0.065, 0.045, 0.04, DARK], ['head', box, -0.062, 0.135, 0.145, 0, 0, 0, 0.065, 0.045, 0.04, DARK],
+  ['head', ico, 0.062, 0.135, 0.168, 0, 0, 0, 0.034, 0.028, 0.02, MAG, 2.7], ['head', ico, -0.062, 0.135, 0.168, 0, 0, 0, 0.034, 0.028, 0.02, MAG, 2.7],
+  ['jaw', box, 0, -0.01, 0.075, 0.05, 0, 0, 0.17, 0.06, 0.14, DEM2], ['jaw', cone4, 0, -0.07, 0.12, Math.PI, 0, 0, 0.035, 0.09, 0.035, HORN],
+  ['jaw', cone4, 0.052, 0.04, 0.135, 0, 0, 0, 0.018, 0.06, 0.018, BN], ['jaw', cone4, -0.052, 0.04, 0.135, 0, 0, 0, 0.018, 0.06, 0.018, BN],
+  // 2-joint ribbed leather devil wings, muscular arms with hell-iron bracers & blazing claws, digitigrade hooved legs
+  ...[['L', 1], ['R', -1]].flatMap(([s, k]) => [
+    ['wing' + s, cyl6, 0.27 * k, 0.10, -0.03, 0, 0, -R90 + 0.34 * k, 0.036, 0.56, 0.036, HORN],
+    ['wing' + s, cone4, 0.50 * k, 0.23, 0.01, 0.25, 0, -0.3 * k, 0.03, 0.15, 0.03, HORN],
+    ['wing' + s, box, 0.26 * k, -0.04, -0.07, 0.15, 0, 0.24 * k, 0.52, 0.34, 0.028, DEM2],
+    ['wing' + s, cyl6, 0.30 * k, -0.07, -0.06, 0.15, 0, 0.58 * k, 0.022, 0.42, 0.022, HORN],
+    ['tip' + s, cyl6, 0.27 * k, -0.03, -0.02, 0, -0.22 * k, -R90 - 0.24 * k, 0.028, 0.56, 0.028, HORN],
+    ['tip' + s, cyl6, 0.16 * k, -0.20, -0.08, 0.12, -0.18 * k, 0.38 * k, 0.022, 0.44, 0.022, HORN],
+    ['tip' + s, box, 0.25 * k, -0.14, -0.06, 0.12, -0.20 * k, -0.20 * k, 0.54, 0.30, 0.024, DEM1],
+    ['tip' + s, cone4, 0.53 * k, -0.12, -0.09, 0, -0.22 * k, -R90 - 0.18 * k, 0.048, 0.20, 0.022, HORN],
+    ['arm' + s, cyl6, 0, -0.13, 0, 0, 0, -0.06 * k, 0.085, 0.27, 0.085, DEM1], ['arm' + s, ico, 0, -0.25, 0, 0, 0, 0, 0.075, 0.075, 0.075, HORN],
+    ['fore' + s, cyl6, 0, -0.12, 0.01, -0.1, 0, 0, 0.076, 0.25, 0.076, DEM2], ['fore' + s, cyl6, 0, -0.14, 0.01, -0.1, 0, 0, 0.092, 0.14, 0.092, HELL],
+    ['fore' + s, ico, 0, -0.24, 0.03, 0, 0, 0, 0.072, 0.072, 0.078, MAG, 1.9],
+    ['fore' + s, cone4, 0.035 * k, -0.32, 0.06, Math.PI - 0.28, 0, 0, 0.018, 0.11, 0.018, HORN], ['fore' + s, cone4, -0.035 * k, -0.32, 0.06, Math.PI - 0.28, 0, 0, 0.018, 0.11, 0.018, HORN],
+    ['leg' + s, cyl6, 0, -0.16, -0.02, 0.14, 0, 0, 0.095, 0.34, 0.105, DEM1],
+    ['shin' + s, cyl6, 0, -0.16, 0.02, -0.16, 0, 0, 0.072, 0.33, 0.078, DEM2], ['shin' + s, cyl6, 0, -0.12, 0.02, -0.16, 0, 0, 0.088, 0.12, 0.09, HELL],
+    ['shin' + s, box, 0, -0.32, 0.04, 0, 0, 0, 0.13, 0.10, 0.20, HORN], ['shin' + s, cone4, 0.035 * k, -0.33, 0.14, R90, 0, 0, 0.032, 0.09, 0.04, HORN], ['shin' + s, cone4, -0.035 * k, -0.33, 0.14, R90, 0, 0, 0.032, 0.09, 0.04, HORN],
+  ]),
+  // 2-segment whip devil tail with barbed obsidian arrow-spade
+  ['tail1', cyl6, 0, -0.01, -0.17, R90 - 0.10, 0, 0, 0.036, 0.36, 0.036, DEM2],
+  ['tail2', cyl6, 0, 0.03, -0.17, R90 + 0.22, 0, 0, 0.028, 0.34, 0.028, DEM1],
+  ['tail2', cone4, 0, 0.09, -0.38, -R90 + 0.22, 0, 0, 0.085, 0.19, 0.03, HORN],
+]);
 
 // ================================================================ effects
 // ---- flames: camera-facing cards with a moving noise shape
@@ -5656,6 +5848,7 @@ function dropItem(kind, x, y0z, y = 0.5, still = false) {
 }
 function coins(n, x, z, y = 0.5) { for (let i = 0; i < n; i++) { if (items.length > 150) { Game.gold++; continue; } const q = dropItem('coin', x, z, y), a = fx() * TAU, v = fx.r(0.8, 2.6); q.vx = Math.cos(a) * v; q.vz = Math.sin(a) * v; q.vy = fx.r(2.6, 4.8); } }
 
+const maxDepthOf = id => id === 'b3f' ? 3 : id === 'b5f' ? 5 : 0;
 function startRun(seed, dungeon = null) {
   Game.seed = seed >>> 0; rnd = RNG(Game.seed ^ 0x5bd1e995); Game.depth = 1; Game.gold = 0; Game.slain = 0; Game.runs++; Share.potions = 2; Share.key = false; Share.lv = { heart: 0, sword: 0, torch: 0 };
   for (const h of party) {
@@ -5663,7 +5856,7 @@ function startRun(seed, dungeon = null) {
     Object.assign(h, { maxHp: BASE.maxHp, hp: BASE.maxHp, state: 'move', t: 0, vx: 0, vz: 0, a: Math.PI, inv: 0, combo: -1, buf: 0, rollCd: 0, ph: 0, flash: 0, cape: [0, 0, 0], flare: 0, dim: 1, y: 0, amt: 0, rev: 0, falls: 0 });
   }
   lead = hero = party[0]; bots.forEach(b => b.reset());
-  if (dungeon) { Game.dungeon = dungeon; Game.maxDepth = dungeon === 'b3f' ? 3 : 0; enterDepth(1); } else enterHub();
+  if (dungeon) { Game.dungeon = dungeon; Game.maxDepth = maxDepthOf(dungeon); enterDepth(1); } else enterHub();
 }
 function enterHub() {
   Game.hub = true; Game.depth = 0; Game.dungeon = 'hub'; Game.maxDepth = 0;
@@ -5679,7 +5872,7 @@ function enterDepth(d) {
   if (Game.mode === 'attract' && d > 1) lead = party[d % 2 ? 0 : 1]; hero = lead; Share.key = false; // they take turns going first
   for (const h of party) { if (h.state === 'down') h.hp = 3; Object.assign(h, { x: at[0] + (h === lead ? 0 : 1), z: at[1], vx: 0, vz: 0, state: 'move', t: 0, combo: -1, ghost: false, y: 0, rev: 0 }); collide(h); h.px = h.x; h.pz = h.z; h.py = h.y; h.pa = h.a; for (const m of mons) if (dist(m, h) < 2.6) { m.x += (m.x - h.x) || 1; settle(m); m.px = m.x; m.pz = m.z; } }
   view.focus.set(hero.x, 0.5, hero.z); Game.phase = 'play'; Game.phaseT = 0; Game.fade = 0; L.t = 0; U.uHero.value.set(hero.x, 0, hero.z);
-  if (Game.dungeon === 'b3f') say('B' + d + 'F / 3'); else if (d === 1) say('ENDLESS B1F');
+  if (Game.maxDepth > 0) say('B' + d + 'F / ' + Game.maxDepth); else if (d === 1) say('ENDLESS B1F');
   for (let i = 0; i < 90; i++) dust(true); bots.forEach(b => b.newLevel());
 }
 function clearDungeon() {
@@ -5693,7 +5886,7 @@ function chooseDungeon(id) {
     enterDepth(Game.depth + 1); say('ENDLESS B' + Game.depth + 'F'); return;
   }
   if (L && L.hub && Game.phase === 'play') {
-    Game.dungeon = id; Game.maxDepth = id === 'b3f' ? 3 : 0;
+    Game.dungeon = id; Game.maxDepth = maxDepthOf(id);
     L.stairs = L.portals.find(p => p.id === id) || L.portals[0];
     Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); return;
   }
@@ -5866,9 +6059,9 @@ function alert(m) { for (const o of mons) if (!o.awake && !o.dead && (o.room ===
 const MK = {
   rat: { def: ratDef, r: 0.27, hp: 1, glow: [1.5, 0.14, 0.05], rim: 0.7, dmg: 1 }, skel: { def: skDef, r: 0.3, hp: 3.4, glow: [0.35, 1.0, 1.35], rim: 0.45, dmg: 2 }, slime: { def: slDef, r: 0.42, hp: 2.2, glow: [0.75, 1.5, 0.55], rim: 1.0, dmg: 1 },
   bat: { def: batDef, r: 0.3, hp: 1.5, glow: [1.7, 0.5, 0.18], rim: 0.85, dmg: 1, fly: 1 }, mage: { def: mageDef, r: 0.32, hp: 2.5, glow: [1.2, 0.42, 2.1], rim: 0.78, dmg: 2 }, golem: { def: golemDef, r: 0.48, hp: 5.2, glow: [1.9, 0.78, 0.16], rim: 0.58, dmg: 2, scale: 1.18 },
-  goblin: { def: goblinDef, r: 0.27, hp: 2.0, glow: [1.5, 1.3, 0.2], rim: 0.65, dmg: 1, scale: 0.86 }, orc: { def: orcDef, r: 0.42, hp: 4.4, glow: [1.6, 0.45, 0.12], rim: 0.55, dmg: 2, scale: 1.12 },
-  gargoyle: { def: gargoyleDef, r: 0.36, hp: 3.6, glow: [1.4, 0.9, 0.25], rim: 0.7, dmg: 2, fly: 1 }, snake: { def: snakeDef, r: 0.28, hp: 1.9, glow: [0.35, 1.7, 0.45], rim: 0.8, dmg: 1 },
-  ghost: { def: ghostDef, r: 0.30, hp: 2.4, glow: [0.35, 1.5, 2.2], rim: 1.2, dmg: 2, fly: 1 }, demon: { def: demonDef, r: 0.40, hp: 4.6, glow: [2.2, 0.55, 0.12], rim: 0.78, dmg: 2, scale: 1.12 },
+  goblin: { def: goblinDef, r: 0.27, hp: 2.0, glow: [1.5, 1.0, 0.15], rim: 0.65, dmg: 1, scale: 0.90 }, orc: { def: orcDef, r: 0.42, hp: 4.4, glow: [1.6, 0.45, 0.12], rim: 0.55, dmg: 2, scale: 1.16 },
+  gargoyle: { def: gargoyleDef, r: 0.36, hp: 3.6, glow: [1.6, 0.85, 0.2], rim: 0.68, dmg: 2, fly: 1, scale: 1.06 }, snake: { def: snakeDef, r: 0.28, hp: 1.9, glow: [1.5, 0.3, 0.12], rim: 0.72, dmg: 1, scale: 1.08 },
+  ghost: { def: ghostDef, r: 0.30, hp: 2.4, glow: [0.35, 1.55, 2.1], rim: 0.92, dmg: 2, fly: 1, scale: 1.04 }, demon: { def: demonDef, r: 0.40, hp: 4.6, glow: [2.2, 0.55, 0.12], rim: 0.72, dmg: 2, scale: 1.18 },
   warden: { def: wardenDef, r: 0.72, hp: 24, glow: [1.6, 0.35, 0.1], rim: 0.6, dmg: 3, boss: 1, scale: 1.95 }, ooze: { def: oozeDef, r: 0.95, hp: 25, glow: [1.2, 1.4, 0.3], rim: 1.0, dmg: 3, boss: 1, scale: 2.5 }, lich: { def: lichDef, r: 0.72, hp: 23, glow: [1.15, 0.42, 2.2], rim: 0.85, dmg: 3, boss: 1, scale: 1.85 },
 };
 const BOSS_NAME = { warden: 'THE WARDEN', ooze: 'OOZE LORD', lich: 'LICH LORD' };
@@ -6119,16 +6312,16 @@ function stepWorld(dt) {
   for (const S of sList) {
     if (up(h) && h.state !== 'stairs' && Game.phase === 'play' && Math.abs(h.x - S.x) < (L.hub ? 1.0 : 0.85) && h.z < S.z + (L.hub ? 0.35 : 0.12) && h.z > S.z - 0.6 && h.state === 'move' && Game.intent.mz < -0.5) {
       if ((S.hold = (S.hold || 0) + dt) > (L.hub ? 0.14 : 0.22)) {
-        L.stairs = S; if (S.id) { Game.dungeon = S.id; Game.maxDepth = S.id === 'b3f' ? 3 : 0; }
+        L.stairs = S; if (S.id) { Game.dungeon = S.id; Game.maxDepth = maxDepthOf(S.id); }
         h.state = 'stairs'; h.t = 0; h.ghost = true; Game.phase = 'down'; Game.phaseT = 0; snd('stairs'); Bot.progress(); break;
       }
     } else S.hold = 0;
   }
   // never a long quiet spell: something crawls out when nothing has been near for a while
-  if (up(h) && Game.phase === 'play' && !L.hub) { L.quiet = L.near ? 0 : L.quiet + dt; const inExit = L.room[cellOf(h.x, h.z)] === L.exit.i; if (L.quiet > (inExit ? 2.5 : 0.7) && L.ambush < 18) { L.quiet = 0; L.ambush++; const pool = Game.dungeon === 'b3f' ? ['slime', 'rat', 'bat'] : L.th.name === 'crypt' ? ['ghost', 'gargoyle', 'bat', 'mage', 'skel', 'demon'] : L.th.name === 'forge' ? ['demon', 'orc', 'golem', 'gargoyle', 'goblin', 'mage'] : L.th.name === 'cells' ? ['snake', 'goblin', 'ghost', 'slime', 'rat', 'orc'] : ['goblin', 'snake', 'orc', 'ghost', 'gargoyle', 'skel', 'bat', 'rat', 'demon']; ambush(rnd.pick(pool)); } }
+  if (up(h) && Game.phase === 'play' && !L.hub) { L.quiet = L.near ? 0 : L.quiet + dt; const inExit = L.room[cellOf(h.x, h.z)] === L.exit.i; if (L.quiet > (inExit ? 2.5 : 0.7) && L.ambush < 18) { L.quiet = 0; L.ambush++; const pool = Game.dungeon === 'b3f' ? ['slime', 'rat', 'bat'] : Game.dungeon === 'b5f' ? (Game.depth <= 2 ? ['goblin', 'snake', 'orc', 'skel', 'bat'] : Game.depth === 3 ? ['ghost', 'gargoyle', 'goblin', 'orc', 'mage', 'skel'] : ['demon', 'gargoyle', 'ghost', 'orc', 'golem', 'mage']) : L.th.name === 'crypt' ? ['ghost', 'gargoyle', 'bat', 'mage', 'skel', 'demon'] : L.th.name === 'forge' ? ['demon', 'orc', 'golem', 'gargoyle', 'goblin', 'mage'] : L.th.name === 'cells' ? ['snake', 'goblin', 'ghost', 'slime', 'rat', 'orc'] : ['goblin', 'snake', 'orc', 'ghost', 'gargoyle', 'skel', 'bat', 'rat', 'demon']; ambush(rnd.pick(pool)); } }
 }
 function ambush(kind, n = kind === 'rat' ? 3 + (Game.depth > 3) : kind === 'bat' || kind === 'goblin' || kind === 'snake' ? 2 + (Game.depth > 3) : kind === 'golem' || kind === 'orc' || kind === 'gargoyle' || kind === 'demon' ? 1 : 1 + (Game.depth > 2)) { let k = 0; for (let t = 0; t < 60 && k < n; t++) { const a = rnd.r(0, TAU), q = rnd.r(3.6, 6.5), x = hero.x + Math.sin(a) * q, z = hero.z + Math.cos(a) * q, i = cellOf(x, z); if (x < 1 || z < 1 || x > GW - 2 || z > GH - 2 || !L.floor[i] || blockedCell(i) || L.trap[i] || L.doorAt.has(i) || !clearLine(hero.x, hero.z, x, z, 0.1, false)) continue; const m = spawn(kind, x, z, L.room[i]); m.awake = true; m.rise = 0.75; m.a = toHero(m); k++; } }
-function wave() { if (Game.dungeon === 'b3f') { ambush('slime', Math.min(3, 1 + (Game.depth >> 1))); ambush(rnd.ch(0.55) ? 'bat' : 'rat', 2 + (Game.depth > 2)); return; } const main = L.th.name === 'cells' ? rnd.pick(['orc', 'snake', 'slime']) : L.th.name === 'forge' ? rnd.pick(['demon', 'golem', 'gargoyle']) : L.th.name === 'crypt' ? rnd.pick(['ghost', 'gargoyle', 'mage']) : rnd.pick(['orc', 'goblin', 'skel']); const heavy = main === 'golem' || main === 'orc' || main === 'gargoyle' || main === 'demon'; ambush(main, heavy ? 1 : Math.min(3, 1 + (Game.depth >> 1))); ambush(rnd.pick(['goblin', 'snake', 'bat', 'rat']), 2 + (Game.depth > 2)); if (Game.depth > 1 && main !== 'mage' && main !== 'ghost' && main !== 'demon') ambush(rnd.pick(['ghost', 'mage', 'demon']), 1); }
+function wave() { if (Game.dungeon === 'b3f') { ambush('slime', Math.min(3, 1 + (Game.depth >> 1))); ambush(rnd.ch(0.55) ? 'bat' : 'rat', 2 + (Game.depth > 2)); return; } const main = Game.dungeon === 'b5f' ? (Game.depth <= 2 ? rnd.pick(['orc', 'goblin', 'snake']) : Game.depth === 3 ? rnd.pick(['gargoyle', 'ghost', 'orc']) : rnd.pick(['demon', 'gargoyle', 'golem'])) : L.th.name === 'cells' ? rnd.pick(['orc', 'snake', 'slime']) : L.th.name === 'forge' ? rnd.pick(['demon', 'golem', 'gargoyle']) : L.th.name === 'crypt' ? rnd.pick(['ghost', 'gargoyle', 'mage']) : rnd.pick(['orc', 'goblin', 'skel']); const heavy = main === 'golem' || main === 'orc' || main === 'gargoyle' || main === 'demon'; ambush(main, heavy ? 1 : Math.min(3, 1 + (Game.depth >> 1))); ambush(rnd.pick(['goblin', 'snake', 'bat', 'rat']), 2 + (Game.depth > 2)); if (Game.depth > 1 && main !== 'mage' && main !== 'ghost' && main !== 'demon') ambush(rnd.pick(Game.dungeon === 'b5f' && Game.depth <= 3 ? ['ghost', 'mage', 'gargoyle'] : ['ghost', 'mage', 'demon']), 1); }
 function buy(p) {
   const h = hero; Game.gold -= p.cost; h.lv[p.what]++; p.cd = 0.75; p.stay = 0; Game.bought = (Game.bought || 0) + 1; Bot.progress(); snd('upgrade'); if (p.what === 'heart') for (const q of party) { q.maxHp = Math.min(20, q.maxHp + 2); if (up(q)) q.hp = Math.min(q.maxHp, q.hp + 2); }
   const c = p.what === 'heart' ? [2.4, 0.3, 0.3] : p.what === 'sword' ? [1.6, 0.9, 2.8] : [3, 1.4, 0.3]; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU * 3, y = i / 40 * 1.9; part(PK.ember, h.x + Math.sin(a) * 0.55, y, h.z + Math.cos(a) * 0.55, Math.cos(a) * 0.8, 1.2, -Math.sin(a) * 0.8, 0.9 + fx() * 0.5, 0.08, ...c); } h.flash = 0.5; h.flare = 1;
@@ -6161,7 +6354,7 @@ const makeBot = n => ({
     if (L.hub) {
       if (!front) { this.follow(I, o, gap); return I; }
       if ((this.hubWait -= dt) > 0) { this.progress(); return I; }
-      if (!this.hubPick) this.hubPick = L.portals[Game.runs % 2 === 1 ? 1 : 0];
+      if (!this.hubPick) this.hubPick = L.portals[Game.runs % L.portals.length];
       const S = this.hubPick;
       if (Math.abs(h.x - S.x) < 0.45 && h.z < S.z + 0.45) { I.mx = clamp((S.x - h.x) * 2, -0.4, 0.4); I.mz = -1; return I; }
       this.walk(I, S.x, S.z + 0.25, 0.05); return I;
@@ -6393,55 +6586,70 @@ function poseMon(m, dt, al = 1) {
     u.uRim.value = 0.58 + (st === 'w_pound' ? 1.2 * smooth(0, m.poundT, m.t) : 0);
   } else if (m.kind === 'goblin' || m.kind === 'orc') {
     const orc = m.kind === 'orc'; m.ph += m.spd * dt * (orc ? 2.5 : 4.2); const A = m.amt, p = m.ph, st = m.state;
-    B.hips.position.y = (orc ? 0.62 : 0.52) + Math.abs(Math.sin(p)) * (orc ? 0.05 : 0.04) * A;
-    B.legL.rotation.x = -Math.sin(p) * 0.72 * A; B.legR.rotation.x = Math.sin(p) * 0.72 * A;
-    rot(B.spine, (orc ? 0.16 : 0.22) + 0.08 * A, Math.sin(p) * 0.16 * A, 0); rot(B.head, -0.08, Math.sin(T * 2.4 + m.z) * 0.15, 0);
-    let aR = -0.35 + Math.sin(p) * 0.45 * A, yR = -0.1, wpn = 0.15, aL = -0.3 - Math.sin(p) * 0.45 * A;
-    if (st === 'wind') { const k = smooth(0, m.windT * 0.65, m.t); aR = lerp(aR, orc ? -2.7 : -2.2, k); yR = lerp(yR, -0.5, k); wpn = lerp(0.15, -0.5, k); B.spine.rotation.y = -0.5 * k; if (orc) aL = lerp(aL, -2.0, k); }
-    else if (st === 'strike') { const k = smooth(0, 0.12, m.t); aR = lerp(orc ? -2.7 : -2.2, -0.65, k); yR = lerp(-0.5, 0.65, k); wpn = 0.9 * k; B.spine.rotation.y = lerp(-0.5, 0.6, k); B.spine.rotation.x += 0.35 * k; }
+    B.hips.position.y = (orc ? 0.62 : 0.50) + Math.abs(Math.sin(p)) * (orc ? 0.05 : 0.045) * A;
+    B.legL.rotation.x = -Math.sin(p) * (orc ? 0.62 : 0.72) * A; B.legR.rotation.x = Math.sin(p) * (orc ? 0.62 : 0.72) * A;
+    B.shinL.rotation.x = Math.max(0, Math.sin(p)) * 0.8 * A; B.shinR.rotation.x = Math.max(0, -Math.sin(p)) * 0.8 * A;
+    rot(B.spine, (orc ? 0.16 : 0.24) + 0.08 * A, Math.sin(p) * 0.18 * A, Math.sin(p) * 0.06 * A);
+    rot(B.head, -0.08 + (st === 'wind' ? -0.15 : 0), Math.sin(T * (orc ? 1.8 : 2.8) + m.z) * 0.16, 0);
+    B.jaw.rotation.x = st === 'wind' || st === 'strike' ? 0.42 : 0.08 + Math.max(0, Math.sin(T * 3 + m.x)) * 0.12;
+    let aR = -0.35 + Math.sin(p) * 0.45 * A, yR = -0.1, fR = -0.35, wpn = 0.15, aL = -0.32 - Math.sin(p) * 0.45 * A, fL = -0.4;
+    if (st === 'wind') { const k = smooth(0, m.windT * 0.65, m.t); aR = lerp(aR, orc ? -2.6 : -2.1, k); yR = lerp(yR, -0.5, k); fR = lerp(-0.35, -0.85, k); wpn = lerp(0.15, -0.55, k); B.spine.rotation.y = -0.55 * k; if (orc) { aL = lerp(aL, -2.0, k); fL = lerp(-0.4, -0.9, k); } }
+    else if (st === 'strike') { const k = smooth(0, 0.12, m.t); aR = lerp(orc ? -2.6 : -2.1, -0.65, k); yR = lerp(-0.5, 0.65, k); fR = lerp(-0.85, -0.15, k); wpn = 0.9 * k; B.spine.rotation.y = lerp(-0.55, 0.62, k); B.spine.rotation.x += 0.35 * k; }
     else if (st === 'recover') { const k = smooth(0.25, 0.7, m.t); aR = lerp(-0.7, aR, k); B.spine.rotation.x = lerp(0.45, 0.16, k); }
     else if (st === 'stun') { const k = Math.sin(clamp(m.t / m.stunT, 0, 1) * Math.PI); B.spine.rotation.x = -0.45 * k; aR = aL = 0.2; }
-    rot(B.armR, aR, yR, 0); rot(B.armL, aL, 0.15, 0); rot(B.wpn, wpn, 0, 0);
+    rot(B.armR, aR, yR, 0); rot(B.foreR, fR); rot(B.armL, aL, 0.16, 0); rot(B.foreL, fL); rot(B.wpn, wpn, 0, 0);
     u.uRim.value = (orc ? 0.55 : 0.65) + (st === 'wind' ? 1.0 * smooth(0, m.windT, m.t) : 0);
   } else if (m.kind === 'gargoyle') {
-    const fl = Math.sin(T * (m.state === 'swoop' ? 16 : 9.5) + m.x * 3), st = m.state, cr = st === 'w_pound' ? smooth(0, m.poundT * 0.6, m.t) : 0;
-    B.hips.position.y = 0.42 + fl * 0.05; rot(B.spine, 0.2 + 0.18 * m.amt - 0.35 * cr, 0, Math.sin(T * 4 + m.z) * 0.08);
-    rot(B.head, -0.15 - cr * 0.2, Math.sin(T * 2 + m.x) * 0.14, 0);
-    const w1 = cr ? 0.95 : fl * 0.68, w2 = cr ? -0.35 : fl * 0.5 - 0.12;
-    rot(B.wingL, 0, 0, w1); rot(B.tipL, 0, 0, w2); rot(B.wingR, 0, 0, -w1); rot(B.tipR, 0, 0, -w2);
-    rot(B.armL, -0.4 - cr * 1.4, 0.15, 0); rot(B.armR, -0.4 - cr * 1.4, -0.15, 0); rot(B.tail, Math.sin(T * 4 + m.x) * 0.2, Math.cos(T * 3 + m.z) * 0.25, 0);
-    u.uRim.value = 0.7 + cr * 1.25;
+    const fl = Math.sin(T * (m.state === 'swoop' ? 16 : 9.2) + m.x * 3), st = m.state, cr = st === 'w_pound' ? smooth(0, m.poundT * 0.6, m.t) : 0;
+    B.hips.position.y = 0.44 + fl * 0.055; rot(B.spine, 0.22 + 0.16 * m.amt - 0.38 * cr, 0, Math.sin(T * 4 + m.z) * 0.08);
+    rot(B.head, -0.16 - cr * 0.22, Math.sin(T * 2 + m.x) * 0.14, 0); B.jaw.rotation.x = 0.12 + cr * 0.42;
+    const w1 = cr ? 0.92 : fl * 0.66, w2 = cr ? -0.42 : fl * 0.52 - 0.18;
+    rot(B.wingL, 0, -0.14, w1); rot(B.tipL, 0, -0.1, w2); rot(B.wingR, 0, 0.14, -w1); rot(B.tipR, 0, 0.1, -w2);
+    rot(B.armL, -0.4 - cr * 1.45, 0.15, -0.1); rot(B.foreL, -0.45 - cr * 0.35);
+    rot(B.armR, -0.4 - cr * 1.45, -0.15, 0.1); rot(B.foreR, -0.45 - cr * 0.35);
+    rot(B.legL, 0.18 - fl * 0.14, 0, 0); rot(B.legR, 0.18 + fl * 0.14, 0, 0);
+    rot(B.tail1, Math.sin(T * 4 + m.x) * 0.16, Math.cos(T * 3 + m.z) * 0.24, 0); rot(B.tail2, Math.sin(T * 4 + m.x - 1) * 0.22, Math.cos(T * 3 + m.z - 1) * 0.3, 0);
+    u.uRim.value = 0.68 + cr * 1.25;
   } else if (m.kind === 'snake') {
-    m.ph += (1.8 + m.spd * 2.4) * dt; const p = m.ph, st = m.state, cr = st === 'crouch' ? smooth(0, 0.25, m.t) : 0, lg = st === 'dart' ? 1 : 0;
-    rot(B.body, 0, Math.sin(p) * 0.26, 0);
-    rot(B.neck, lg ? 0.65 : -0.28 * cr + Math.sin(p) * 0.08, Math.sin(p - 0.5) * 0.16, 0);
-    rot(B.head, lg ? -0.35 : 0.18 * cr, Math.sin(p) * 0.12, 0);
-    rot(B.t1, 0, Math.sin(p - 0.9) * 0.45, 0); rot(B.t2, 0, Math.sin(p - 1.8) * 0.55, 0); rot(B.t3, 0, Math.sin(p - 2.7) * 0.62, 0);
-    u.uRim.value = 0.8 + cr * 1.3;
+    m.ph += (2.0 + m.spd * 2.5) * dt; const p = m.ph, st = m.state, cr = st === 'crouch' ? smooth(0, 0.25, m.t) : 0, lg = st === 'dart' ? 1 : 0;
+    rot(B.body, 0, Math.sin(p) * 0.24, 0);
+    rot(B.neck1, lg ? 0.42 : -0.24 * cr + Math.sin(p) * 0.06, Math.sin(p - 0.4) * 0.15, 0);
+    rot(B.neck2, lg ? 0.35 : -0.18 * cr + Math.cos(p) * 0.05, Math.sin(p - 0.8) * 0.14, 0);
+    rot(B.head, lg ? -0.42 : 0.22 * cr, Math.sin(p) * 0.10, 0);
+    B.jaw.rotation.x = lg ? 0.62 : cr ? 0.38 : 0.06 + Math.max(0, Math.sin(T * 5 + m.x)) * 0.14;
+    rot(B.t1, 0, Math.sin(p - 0.8) * 0.42, 0); rot(B.t2, 0, Math.sin(p - 1.6) * 0.52, 0); rot(B.t3, 0, Math.sin(p - 2.4) * 0.58, 0); rot(B.t4, 0, Math.sin(p - 3.2) * 0.64, 0);
+    u.uRim.value = 0.72 + cr * 1.3;
   } else if (m.kind === 'ghost') {
-    const bob = Math.sin(T * 3.8 + m.x * 2) * 0.10, st = m.state, cast = st === 'cast';
+    const bob = Math.sin(T * 3.6 + m.x * 2) * 0.10, st = m.state, cast = st === 'cast';
     B.hips.position.y = 0.56 + bob;
-    rot(B.hips, 0.12 * m.amt, Math.sin(T * 2.2 + m.z) * 0.12, Math.cos(T * 2.6 + m.x) * 0.08);
-    rot(B.skirt, 0.2 * m.amt + Math.sin(T * 5 + m.x) * 0.12, 0, Math.cos(T * 4 + m.z) * 0.1);
-    rot(B.tail, 0.25 + Math.sin(T * 6 + m.z) * 0.22, Math.cos(T * 4.5 + m.x) * 0.2, 0);
-    const ar = cast ? lerp(-0.5, -2.1, smooth(0, m.castT * 0.7, m.t)) : -0.55 + bob * 1.4;
-    rot(B.armL, ar, 0.2, -0.15); rot(B.armR, ar, -0.2, 0.15);
-    if (fx() < 0.22) part(PK.dust, m.x + fx.r(-0.22, 0.22), m.air + 0.35 + fx() * 0.5, m.z + fx.r(-0.22, 0.22), fx.r(-0.2, 0.2), 0.35, fx.r(-0.2, 0.2), 0.55, 0.055, 0.4, 0.95, 1.3);
-    u.uRim.value = 1.2 + (cast ? 1.2 : 0) + Math.sin(T * 5 + m.x) * 0.25;
+    rot(B.hips, 0.14 * m.amt, Math.sin(T * 2.0 + m.z) * 0.10, Math.cos(T * 2.4 + m.x) * 0.08);
+    rot(B.skirt, 0.22 * m.amt + Math.sin(T * 4.8 + m.x) * 0.12, 0, Math.cos(T * 3.8 + m.z) * 0.09);
+    rot(B.tail1, 0.25 + Math.sin(T * 5.6 + m.z) * 0.20, Math.cos(T * 4.2 + m.x) * 0.18, 0);
+    rot(B.tail2, 0.22 + Math.sin(T * 5.6 + m.z - 1) * 0.26, Math.cos(T * 4.2 + m.x - 1) * 0.24, 0);
+    rot(B.halo, Math.sin(T * 1.7 + m.x) * 0.25, T * (cast ? 4.8 : 2.2) + m.z, 0.15);
+    const ar = cast ? lerp(-0.5, -2.0, smooth(0, m.castT * 0.7, m.t)) : -0.52 + bob * 1.3;
+    rot(B.armL, ar, 0.2, -0.14); rot(B.foreL, cast ? -0.35 : -0.55 + Math.sin(T * 4 + m.x) * 0.12);
+    rot(B.armR, ar, -0.2, 0.14); rot(B.foreR, cast ? -0.35 : -0.55 - Math.sin(T * 4 + m.x) * 0.12);
+    if (fx() < 0.22) part(PK.dust, m.x + fx.r(-0.22, 0.22), m.air + 0.35 + fx() * 0.5, m.z + fx.r(-0.22, 0.22), fx.r(-0.2, 0.2), 0.35, fx.r(-0.2, 0.2), 0.55, 0.055, 0.35, 0.9, 1.35);
+    u.uRim.value = 0.92 + (cast ? 1.15 : 0) + Math.sin(T * 5 + m.x) * 0.18;
   } else if (m.kind === 'demon') {
-    m.ph += m.spd * dt * 2.4; const A = m.amt, p = m.ph, st = m.state, fl = Math.sin(T * 7 + m.x * 3);
-    B.hips.position.y = 0.66 + Math.abs(Math.sin(p)) * 0.05 * A;
-    B.legL.rotation.x = -Math.sin(p) * 0.6 * A; B.legR.rotation.x = Math.sin(p) * 0.6 * A;
-    rot(B.spine, 0.12 + 0.08 * A, -Math.sin(p) * 0.12 * A, 0); rot(B.head, -0.05, Math.sin(T * 1.6 + m.z) * 0.12, 0);
-    rot(B.wingL, 0, -0.15, 0.25 + fl * 0.22); rot(B.wingR, 0, 0.15, -0.25 - fl * 0.22);
-    rot(B.tail, 0.15, Math.sin(T * 4.5 + m.x) * 0.35, 0);
-    let aL = -0.35 - Math.sin(p) * 0.4 * A, aR = -0.35 + Math.sin(p) * 0.4 * A;
-    if (st === 'w_pound' || st === 'cast') { const W = st === 'cast' ? m.castT : m.poundT, k = smooth(0, W * 0.7, m.t); aL = lerp(aL, -2.55, k); aR = lerp(aR, -2.55, k); B.spine.rotation.x = lerp(0.12, -0.28, k); if (fx() < 0.4) part(PK.ember, m.x + fx.r(-0.35, 0.35), 1.25, m.z + fx.r(-0.35, 0.35), fx.r(-0.4, 0.4), 0.9, fx.r(-0.4, 0.4), 0.35, 0.06, 2.8, 0.9, 0.15); }
+    m.ph += m.spd * dt * 2.4; const A = m.amt, p = m.ph, st = m.state, fl = Math.sin(T * 6.5 + m.x * 3);
+    B.hips.position.y = 0.66 + Math.abs(Math.sin(p)) * 0.055 * A;
+    B.legL.rotation.x = -Math.sin(p) * 0.56 * A; B.legR.rotation.x = Math.sin(p) * 0.56 * A;
+    B.shinL.rotation.x = Math.max(0, Math.sin(p)) * 0.65 * A; B.shinR.rotation.x = Math.max(0, -Math.sin(p)) * 0.65 * A;
+    rot(B.spine, 0.12 + 0.08 * A, -Math.sin(p) * 0.12 * A, 0);
+    rot(B.head, -0.05, Math.sin(T * 1.6 + m.z) * 0.12, 0);
+    B.jaw.rotation.x = st === 'w_pound' || st === 'cast' ? 0.45 : 0.08 + Math.max(0, Math.sin(T * 2.5 + m.x)) * 0.12;
+    const wg = st === 'w_pound' || st === 'cast' ? 0.55 : 0.22 + fl * 0.24, wt = st === 'w_pound' || st === 'cast' ? -0.25 : fl * 0.22 - 0.18;
+    rot(B.wingL, 0, -0.18, wg); rot(B.tipL, 0, -0.12, wt); rot(B.wingR, 0, 0.18, -wg); rot(B.tipR, 0, 0.12, -wt);
+    rot(B.tail1, 0.14, Math.sin(T * 4.2 + m.x) * 0.30, 0); rot(B.tail2, 0.18, Math.sin(T * 4.2 + m.x - 1.1) * 0.38, 0);
+    let aL = -0.35 - Math.sin(p) * 0.38 * A, aR = -0.35 + Math.sin(p) * 0.38 * A, fL = -0.45, fR = -0.45;
+    if (st === 'w_pound' || st === 'cast') { const W = st === 'cast' ? m.castT : m.poundT, k = smooth(0, W * 0.7, m.t); aL = lerp(aL, -2.5, k); aR = lerp(aR, -2.5, k); fL = fR = lerp(-0.45, -0.8, k); B.spine.rotation.x = lerp(0.12, -0.28, k); if (fx() < 0.4) part(PK.ember, m.x + fx.r(-0.35, 0.35), 1.25, m.z + fx.r(-0.35, 0.35), fx.r(-0.4, 0.4), 0.9, fx.r(-0.4, 0.4), 0.35, 0.06, 2.8, 0.9, 0.15); }
     else if (st === 'recover') { const k = smooth(0.3, 0.85, m.t); aL = lerp(-1.1, aL, k); aR = lerp(-1.1, aR, k); B.spine.rotation.x = lerp(0.38, 0.12, k); }
     else if (st === 'stun') { const k = Math.sin(clamp(m.t / m.stunT, 0, 1) * Math.PI); B.spine.rotation.x = -0.4 * k; aL = aR = 0.2; }
-    rot(B.armL, aL, 0.12, -0.08); rot(B.armR, aR, -0.12, 0.08);
+    rot(B.armL, aL, 0.12, -0.08); rot(B.foreL, fL); rot(B.armR, aR, -0.12, 0.08); rot(B.foreR, fR);
     if (fx() < 0.18) part(PK.ember, m.x + fx.r(-0.3, 0.3), 0.8 + fx() * 0.4, m.z + fx.r(-0.3, 0.3), 0, 0.8, 0, 0.45, 0.055, 2.6, 0.7, 0.12);
-    u.uRim.value = 0.78 + (st === 'w_pound' || st === 'cast' ? 1.25 : 0);
+    u.uRim.value = 0.72 + (st === 'w_pound' || st === 'cast' ? 1.25 : 0);
   } else { // jelly: squash before the jump, stretch in the air
     const wob = Math.sin(T * 6 + m.x * 3) * 0.035, s = m.air > 0.05 ? 1.16 : 1 - 0.27 * m.sq + wob, q = 1 / Math.sqrt(s); m.sy = damp(m.sy || 1, s, 16, dt); m.sx = damp(m.sx || 1, q, 16, dt); B.body.scale.set(m.sx, m.sy, m.sx); u.uRim.value = 1.0 + (m.scared ? 1 : 0);
   }
@@ -6477,7 +6685,7 @@ const Hud = window.Hud = (() => {
       for (let i = 0; i < h.potions; i++) sprite(cx, 'potion', m + i * 8 * k, y, k); if (h.key) sprite(cx, 'key', m + h.potions * 8 * k + 2 * k, y + 2 * k, k);
       { const lk = Math.max(1, Math.round(k * 0.62)), ly = y + 10 * k; let lx = m; for (const [sp, lv, col] of [['heart', Share.lv.heart, '#f07068'], ['wand', Share.lv.sword, '#cfa0ff'], ['flame', Share.lv.torch, '#f3b648']]) { sprite(cx, sp, lx, ly, lk); const t = '+' + lv; text(cx, t, lx + (SP[sp][0].length + 1) * lk, ly + lk, lk, lv > 0 ? col : '#8c806c'); lx += (SP[sp][0].length + 2) * lk + width(t, lk) + lk * 5; } }
       const depthTxt = Game.hub ? 'HUB' : Game.maxDepth ? Game.depth + '/' + Game.maxDepth : String(Game.depth);
-      const depthCol = Game.hub || Game.maxDepth ? '#f3c65a' : '#cbb8f2';
+      const depthCol = Game.hub || Game.dungeon === 'b3f' ? '#f3c65a' : Game.dungeon === 'b5f' ? '#7ce0ff' : '#cbb8f2';
       const row = (s, v, yy, col) => { const t = String(v), w = width(t, k); text(cx, t, W - m - w, yy, k, col); sprite(cx, s, W - m - w - 11 * k, yy - (SP[s].length > 7 ? k / 2 | 0 : 0), k); }; row('coin', Game.gold, m, '#f3c65a'); row('stair', depthTxt, m + 11 * k, depthCol); row('skull', Game.slain, m + 22 * k, '#d9ceb4');
       { const fk = Math.max(1, Math.round(k * 0.6)), ft = Game.fps + ' FPS', fw = width(ft, fk), fc = Game.fps >= 55 ? '#8fc982' : Game.fps >= 38 ? '#f0b63c' : '#e06c55'; text(cx, ft, W - m - fw, m + 33 * k, fk, fc, 0.85); }
       if (inHub && L.portals) {
@@ -6486,7 +6694,7 @@ const Hud = window.Hud = (() => {
           hv.set(P.x, 1.32, P.z - 0.55).project(camera);
           const px = Math.round((hv.x + 1) * 0.5 * W), py = Math.round((1 - hv.y) * 0.5 * H) + bob;
           const tw = width(P.label, pk), bw = tw + pk * 6, bh = pk * 11, bx = clamp((px - bw / 2) | 0, k * 2, W - bw - k * 2), by = (py - bh) | 0;
-          const bdr = P.id === 'b3f' ? '#d49b3b' : '#965ee0', col = P.id === 'b3f' ? '#ffd36b' : '#d6b0ff';
+          const bdr = P.id === 'b3f' ? '#d49b3b' : P.id === 'b5f' ? '#3ba4d4' : '#965ee0', col = P.id === 'b3f' ? '#ffd36b' : P.id === 'b5f' ? '#7ce0ff' : '#d6b0ff';
           cx.fillStyle = 'rgba(10,7,5,.86)'; cx.fillRect(bx, by, bw, bh);
           cx.fillStyle = bdr; cx.fillRect(bx, by, bw, pk); cx.fillRect(bx, by + bh - pk, bw, pk); cx.fillRect(bx, by, pk, bh); cx.fillRect(bx + bw - pk, by, pk, bh);
           text(cx, P.label, bx + pk * 3, by + pk * 2, pk, col);
@@ -6520,7 +6728,7 @@ addEventListener('keydown', e => {
   const first = takeOver(); In.keys.add(c); In.t0.set(c, Game.real);
   if (Game.phase === 'clear') { if (c === 'Digit1' || c === 'Enter' || c === 'Space') chooseDungeon('endless'); else if (c === 'Digit2' || c === 'Escape') returnToHub(); return; }
   if (first) { In.eat.add(c); return; } // the key that takes over does nothing else
-  if (L && L.hub && Game.phase === 'play') { if (c === 'Digit1') { chooseDungeon('b3f'); return; } if (c === 'Digit2') { chooseDungeon('endless'); return; } }
+  if (L && L.hub && Game.phase === 'play') { if (c === 'Digit1') { chooseDungeon('b3f'); return; } if (c === 'Digit2') { chooseDungeon('b5f'); return; } if (c === 'Digit3') { chooseDungeon('endless'); return; } }
   if (c === 'Space') In.tap = true; if (c === 'Tab' || c === 'KeyC') swap(); if (c === 'ShiftLeft' || c === 'ShiftRight') In.roll = true; if (c === 'KeyQ' || c === 'KeyE') In.drink = true;
 }, { passive: false });
 addEventListener('keyup', e => { In.keys.delete(e.code); In.eat.delete(e.code); if (Game.mode === 'player') In.last = Game.real; });
@@ -6536,9 +6744,10 @@ cvs.addEventListener('pointermove', e => { const T = In.touch; if (T.id === e.po
 const release = e => { const T = In.touch; if (T.id === e.pointerId) { T.id = null; T.on = false; In.last = Game.real; } const p = TP.get(e.pointerId); if (p) { TP.delete(e.pointerId); In.last = Game.real; if (!p.first && e.type === 'pointerup') { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (Math.hypot(dx, dy) > 28) { In.roll = true; In.rx = dx; In.rz = -dy; } else In.tap = true; } } };
 cvs.addEventListener('pointerup', release); cvs.addEventListener('pointercancel', release); cvs.addEventListener('contextmenu', e => e.preventDefault());
 document.getElementById('snd').addEventListener('click', e => { Snd.toggle(); e.currentTarget.blur(); }); // sound only; the self-play goes on
-const uiEls = { hubBar: document.getElementById('hubBar'), btnHub: document.getElementById('btnHub'), clearCard: document.getElementById('clearCard'), clearStats: document.getElementById('clearStats') };
+const uiEls = { hubBar: document.getElementById('hubBar'), btnHub: document.getElementById('btnHub'), clearCard: document.getElementById('clearCard'), clearTitle: document.getElementById('clearTitle'), clearStats: document.getElementById('clearStats'), clearContSub: document.getElementById('clearContSub') };
 const bindUi = (id, fn) => { const el = document.getElementById(id); if (!el) return; el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', e => { e.stopPropagation(); e.currentTarget.blur(); Snd.gesture(); takeOver(); fn(); syncUi(); }); };
 bindUi('btnB3f', () => chooseDungeon('b3f'));
+bindUi('btnB5f', () => chooseDungeon('b5f'));
 bindUi('btnInf', () => chooseDungeon('endless'));
 bindUi('btnHub', () => returnToHub());
 bindUi('btnCont', () => chooseDungeon('endless'));
@@ -6547,12 +6756,16 @@ let uiLast = '';
 function syncUi() {
   const showHub = !!(L && L.hub && Game.phase === 'play'), showBack = !!(L && !L.hub && Game.phase === 'play'), showClear = Game.phase === 'clear';
   const lv = Share.lv.heart + Share.lv.sword + Share.lv.torch;
-  const k = [showHub, showBack, showClear, showClear ? Game.slain : 0, showClear ? Game.gold : 0, showClear ? lv : 0].join();
+  const k = [showHub, showBack, showClear, showClear ? Game.depth : 0, showClear ? Game.slain : 0, showClear ? Game.gold : 0, showClear ? lv : 0].join();
   if (k === uiLast) return; uiLast = k;
   if (uiEls.hubBar) uiEls.hubBar.hidden = !showHub;
   if (uiEls.btnHub) uiEls.btnHub.hidden = !showBack;
   if (uiEls.clearCard) uiEls.clearCard.hidden = !showClear;
-  if (showClear && uiEls.clearStats) uiEls.clearStats.textContent = `撃破 ${Game.slain}体 ・ ゴールド ${Game.gold} ・ 強化 +${lv}`;
+  if (showClear) {
+    if (uiEls.clearTitle) uiEls.clearTitle.textContent = `地下${Game.maxDepth || Game.depth}階 クリア！`;
+    if (uiEls.clearStats) uiEls.clearStats.textContent = `撃破 ${Game.slain}体 ・ ゴールド ${Game.gold} ・ 強化 +${lv}`;
+    if (uiEls.clearContSub) uiEls.clearContSub.textContent = `強化・HPを引き継いで B${Game.depth + 1}F から続行`;
+  }
 }
 // phones count the end of a touch as a real tap, not its start, so listen to all of them, before anything else
 for (const t of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) addEventListener(t, e => { if (e.code === 'KeyM' || e.target && e.target.closest && e.target.closest('#snd')) return; Snd.gesture(); }, { capture: true, passive: true });
@@ -6622,7 +6835,7 @@ function frameFx(dt, al = 1) { // everything that only needs to look right (inte
   const ox = lerp(o.px ?? o.x, o.x, al), oz = lerp(o.pz ?? o.z, o.z, al), oy = lerp(o.py ?? o.y, o.y, al);
   // camera follows smoothly and looks a little ahead
   camV.x = damp(camV.x, h.vx * 0.22, 2.5, dt); camV.z = damp(camV.z, h.vz * 0.22, 2.5, dt); const bz = mons.find(m => m.boss && m.awake), k2 = Math.max(0, 0.34 - Math.max(0, dist(o, h) - 5) * 0.06), px = (ox - hx) * k2 + (bz ? (lerp(bz.px ?? bz.x, bz.x, al) - hx) * 0.2 : 0), pz = (oz - hz) * k2 + (bz ? (lerp(bz.pz ?? bz.z, bz.z, al) - hz) * 0.2 : 0); // both stay in the picture
-  const fxT = L.hub ? lerp(hx + camV.x + px, 28.4, 0.55) : hx + camV.x + px, fzT = L.hub ? lerp(hz + camV.z + pz, 26.0, 0.55) : hz + camV.z + pz;
+  const fxT = L.hub ? lerp(hx + camV.x + px, 28.0, 0.68) : hx + camV.x + px, fzT = L.hub ? lerp(hz + camV.z + pz, 25.4, 0.68) : hz + camV.z + pz;
   view.focus.x = damp(view.focus.x, fxT, 5, dt); view.focus.z = damp(view.focus.z, fzT, 5, dt); view.focus.y = 0.5; U.uHero.value.set(hx, hy, hz); U.uHero2.value.set(ox, oy, oz);
   // the torch: flame, light, sway and flicker
   const lv = Share.lv.torch, tip = F.tip, ti = C0.tip; for (const q of party) q.dim = damp(q.dim, up(q) ? 1 : 0.3, 2, dt); const fl = 1 + 0.07 * Math.sin(T * 13.1) + 0.05 * Math.sin(T * 23.7 + 1) + 0.04 * Math.sin(T * 7.3 + 2), sz = (0.72 + lv * 0.04 + F.flare * 0.4) * F.dim * (0.94 + 0.06 * fl);
@@ -6638,13 +6851,13 @@ function frameFx(dt, al = 1) { // everything that only needs to look right (inte
   for (const m of mons) if (m.frz > 0) for (let i = 0; i < 5 && sn < 70; i++) { const a = i * 1.257 + m.x * 7, q = m.r * 0.95, k = Math.min(1, m.frz * 4); shards.setMatrixAt(sn++, _m.compose(_p.set(lerp(m.px ?? m.x, m.x, al) + Math.sin(a) * q, 0.12, lerp(m.pz ?? m.z, m.z, al) + Math.cos(a) * q), _q.setFromEuler(_e.set(-R90 + 0.35, a, 0, 'YXZ')), _s.setScalar((0.9 + (i % 3) * 0.35) * k * (0.7 + m.r)))); } shards.count = sn; shards.instanceMatrix.needsUpdate = true;
   const vis = []; for (const f of L.flames) { const d = Math.hypot(f.x - view.focus.x, f.z - view.focus.z); if (d > 21) continue; vis.push([d, f]); if (n < NFL) { flA.setXYZW(n, f.x, f.y, f.z, f.s); flB.setXYZW(n++, 0, 0, f.col, (f.x * 0.37 + f.z * 0.71) % 1); } }
   for (const p of L.shrine.peds) if (p.what === 'torch' && n < NFL) { flA.setXYZW(n, p.x, p.m.position.y + 0.17, p.z, 0.55); flB.setXYZW(n++, 0, 0, 1, 0.4); } flameGeo.instanceCount = n; flA.needsUpdate = flB.needsUpdate = true;
-  vis.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NF; i++) { const f = i > 1 ? vis[i - 2] && vis[i - 2][1] : null, V = U.uFl.value[i], C = U.uFlC.value[i]; if (!i) { V.set(tip.x, tip.y + 0.25, tip.z, F.dim * fl); C.set(1.5, 0.66, 0.17); } else if (i === 1) { V.set(ti.x, ti.y, ti.z, C0.dim * 0.8); C.set(0.2, 0.6, 1.5); } else if (f) { V.set(f.x, f.y + 0.3 * f.s, f.z, 0.9 + 0.1 * Math.sin(T * 12 + i)); C.set(f.col === 3 ? 0.95 : 1.5, f.col === 3 ? 0.38 : 0.68, f.col === 3 ? 1.5 : 0.18); } else V.set(0, -60, 0, 0); }
-  emberT += dt * (vis.length * 2.6 + 9); while (emberT > 1) { emberT--; if (fx() < 9 / (vis.length * 2.6 + 9)) part(PK.ember, tip.x + fx.r(-0.06, 0.06), tip.y + 0.3, tip.z + fx.r(-0.06, 0.06), fx.r(-0.3, 0.3) - F.vx * 0.05, fx.r(0.8, 1.7), fx.r(-0.3, 0.3), fx.r(0.5, 1.2), 0.055, 2.8, 1.15, 0.22); else if (vis.length) { const f = vis[Math.floor(fx() * vis.length)][1]; const ec = f.col === 3 ? [1.7, 0.65, 2.8] : [2.6, 1.0, 0.18]; part(PK.ember, f.x + fx.r(-0.1, 0.1) * f.s, f.y + 0.35 * f.s, f.z + fx.r(-0.1, 0.1) * f.s, fx.r(-0.25, 0.25), fx.r(0.6, 1.5), fx.r(-0.25, 0.25), fx.r(0.7, 1.7), 0.055, ...ec); } }
+  vis.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NF; i++) { const f = i > 1 ? vis[i - 2] && vis[i - 2][1] : null, V = U.uFl.value[i], C = U.uFlC.value[i]; if (!i) { V.set(tip.x, tip.y + 0.25, tip.z, F.dim * fl); C.set(1.5, 0.66, 0.17); } else if (i === 1) { V.set(ti.x, ti.y, ti.z, C0.dim * 0.8); C.set(0.2, 0.6, 1.5); } else if (f) { V.set(f.x, f.y + 0.3 * f.s, f.z, 0.9 + 0.1 * Math.sin(T * 12 + i)); C.set(f.col === 3 ? 0.95 : f.col === 1 ? 0.28 : 1.5, f.col === 3 ? 0.38 : f.col === 1 ? 0.88 : 0.68, f.col === 3 ? 1.5 : f.col === 1 ? 1.65 : 0.18); } else V.set(0, -60, 0, 0); }
+  emberT += dt * (vis.length * 2.6 + 9); while (emberT > 1) { emberT--; if (fx() < 9 / (vis.length * 2.6 + 9)) part(PK.ember, tip.x + fx.r(-0.06, 0.06), tip.y + 0.3, tip.z + fx.r(-0.06, 0.06), fx.r(-0.3, 0.3) - F.vx * 0.05, fx.r(0.8, 1.7), fx.r(-0.3, 0.3), fx.r(0.5, 1.2), 0.055, 2.8, 1.15, 0.22); else if (vis.length) { const f = vis[Math.floor(fx() * vis.length)][1]; const ec = f.col === 3 ? [1.7, 0.65, 2.8] : f.col === 1 ? [0.45, 1.45, 2.8] : [2.6, 1.0, 0.18]; part(PK.ember, f.x + fx.r(-0.1, 0.1) * f.s, f.y + 0.35 * f.s, f.z + fx.r(-0.1, 0.1) * f.s, fx.r(-0.25, 0.25), fx.r(0.6, 1.5), fx.r(-0.25, 0.25), fx.r(0.7, 1.7), 0.055, ...ec); } }
   if (up(C0) && fx() < dt * 9) part(PK.dust, ti.x + fx.r(-0.15, 0.15), ti.y + fx.r(-0.1, 0.1), ti.z + fx.r(-0.15, 0.15), fx.r(-0.1, 0.1), -0.35, fx.r(-0.1, 0.1), 1.1, 0.05, 0.6, 1.3, 2.4); dustT += dt * 22; while (dustT > 1) { dustT--; dust(); } stepParticles(dt); partU.uTexel.value = view.lh / view.h;
   for (const A of arcs) if (A.m.visible) { A.t += dt; const p = A.t / A.d; if (p >= 1) A.m.visible = false; else A.m.material.uniforms.p.value = p; }
   markN = 0; for (const s of stains) { s.t += dt; mark(1, s.x, s.z, s.s * Math.min(1, 0.5 + s.t * 4), s.k, clamp((24 - s.t) / 3, 0, 1) * 0.62, s.k); } for (let i = stains.length - 1; i >= 0; i--) if (stains[i].t > 24) stains.splice(i, 1);
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = r.t / 0.4; if (k >= 1) { rings.splice(i, 1); continue; } mark(4, r.x, r.z, r.r * (0.35 + 0.65 * Math.sqrt(k)), 0, (1 - k) * 0.9, r.col ?? (r.ice ? 1 : 0)); }
-  if (L.hub && L.portals) L.portals.forEach((P, i) => mark(4, P.x, P.z + 0.15, 0.78 + Math.sin(T * 3 + i * 2) * 0.06, 0, 0.58, P.id === 'b3f' ? 0 : 2));
+  if (L.hub && L.portals) L.portals.forEach((P, i) => mark(4, P.x, P.z + 0.15, 0.78 + Math.sin(T * 3 + i * 2) * 0.06, 0, 0.58, P.id === 'b3f' ? 0 : P.id === 'b5f' ? 1 : 2));
   for (const q of party) { const qx = lerp(q.px ?? q.x, q.x, al), qz = lerp(q.pz ?? q.z, q.z, al); mark(0, qx, qz, 0.52, 0, 0.62); if (q.state === 'down') mark(4, qx, qz, 0.75, 0, 0.35 + 0.6 * q.rev, q.id); } if (Game.mode === 'player' && up(h)) mark(4, hx, hz, 0.52, 0, 0.5, h.id); for (const m of mons) { if (dist(m, h) > 22) continue; const mx = lerp(m.px ?? m.x, m.x, al), mz = lerp(m.pz ?? m.z, m.z, al), my = lerp(m.py ?? m.air, m.air, al); mark(0, mx, mz, m.r * 1.55 * (1 - Math.min(0.4, my * 0.25)), 0, 0.6 * (1 - Math.min(0.5, my * 0.2))); const Z = m.zone; if (Z) { if (Z.type === 'c') mark(2, Z.x, Z.z, Z.r, 0, clamp(Z.k, 0, 1)); else mark(3, Z.x, Z.z, Z.len, Z.a, clamp(Z.k, 0, 1), 0, Z.w); } }
   for (const b of L.breaks) if (b.alive && markN < NM - 4 && dist(b, h) < 16) mark(0, b.x, b.z, 0.6, 0, 0.5); markGeo.instanceCount = markN; mkA.needsUpdate = mkB.needsUpdate = true;
   postMat.uniforms.uHurt.value = Game.hurt; postMat.uniforms.uFade.value = 1 - Game.fade;
@@ -6694,7 +6907,7 @@ Object.defineProperty(window.__game, '_', { value: { get L() { return L; }, get 
 const qs = new URLSearchParams(location.search); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
 document.addEventListener('visibilitychange', () => { prev = 0; });
 const qd = qs.get('dungeon');
-startRun(+(qs.get('seed') || (Date.now() ^ Math.random() * 1e9) >>> 0), qd === 'b3f' || qd === 'endless' ? qd : null); if (qs.get('depth')) enterDepth(+qs.get('depth')); syncUi(); requestAnimationFrame(frame);
+startRun(+(qs.get('seed') || (Date.now() ^ Math.random() * 1e9) >>> 0), qd === 'b3f' || qd === 'b5f' || qd === 'endless' ? qd : null); if (qs.get('depth')) enterDepth(+qs.get('depth')); syncUi(); requestAnimationFrame(frame);
 
 })();
 </script>

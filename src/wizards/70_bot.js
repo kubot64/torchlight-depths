@@ -25,7 +25,7 @@ const makeBot = n => ({
     if (L.hub) {
       if (!front) { this.follow(I, o, gap); return I; }
       if ((this.hubWait -= dt) > 0) { this.progress(); return I; }
-      if (!this.hubPick) this.hubPick = L.portals[Game.runs % 2 === 1 ? 1 : 0];
+      if (!this.hubPick) this.hubPick = L.portals[Game.runs % L.portals.length];
       const S = this.hubPick;
       if (Math.abs(h.x - S.x) < 0.45 && h.z < S.z + 0.45) { I.mx = clamp((S.x - h.x) * 2, -0.4, 0.4); I.mz = -1; return I; }
       this.walk(I, S.x, S.z + 0.25, 0.05); return I;

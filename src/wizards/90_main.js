@@ -8,7 +8,7 @@ addEventListener('keydown', e => {
   const first = takeOver(); In.keys.add(c); In.t0.set(c, Game.real);
   if (Game.phase === 'clear') { if (c === 'Digit1' || c === 'Enter' || c === 'Space') chooseDungeon('endless'); else if (c === 'Digit2' || c === 'Escape') returnToHub(); return; }
   if (first) { In.eat.add(c); return; } // the key that takes over does nothing else
-  if (L && L.hub && Game.phase === 'play') { if (c === 'Digit1') { chooseDungeon('b3f'); return; } if (c === 'Digit2') { chooseDungeon('endless'); return; } }
+  if (L && L.hub && Game.phase === 'play') { if (c === 'Digit1') { chooseDungeon('b3f'); return; } if (c === 'Digit2') { chooseDungeon('b5f'); return; } if (c === 'Digit3') { chooseDungeon('endless'); return; } }
   if (c === 'Space') In.tap = true; if (c === 'Tab' || c === 'KeyC') swap(); if (c === 'ShiftLeft' || c === 'ShiftRight') In.roll = true; if (c === 'KeyQ' || c === 'KeyE') In.drink = true;
 }, { passive: false });
 addEventListener('keyup', e => { In.keys.delete(e.code); In.eat.delete(e.code); if (Game.mode === 'player') In.last = Game.real; });
@@ -24,9 +24,10 @@ cvs.addEventListener('pointermove', e => { const T = In.touch; if (T.id === e.po
 const release = e => { const T = In.touch; if (T.id === e.pointerId) { T.id = null; T.on = false; In.last = Game.real; } const p = TP.get(e.pointerId); if (p) { TP.delete(e.pointerId); In.last = Game.real; if (!p.first && e.type === 'pointerup') { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (Math.hypot(dx, dy) > 28) { In.roll = true; In.rx = dx; In.rz = -dy; } else In.tap = true; } } };
 cvs.addEventListener('pointerup', release); cvs.addEventListener('pointercancel', release); cvs.addEventListener('contextmenu', e => e.preventDefault());
 document.getElementById('snd').addEventListener('click', e => { Snd.toggle(); e.currentTarget.blur(); }); // sound only; the self-play goes on
-const uiEls = { hubBar: document.getElementById('hubBar'), btnHub: document.getElementById('btnHub'), clearCard: document.getElementById('clearCard'), clearStats: document.getElementById('clearStats') };
+const uiEls = { hubBar: document.getElementById('hubBar'), btnHub: document.getElementById('btnHub'), clearCard: document.getElementById('clearCard'), clearTitle: document.getElementById('clearTitle'), clearStats: document.getElementById('clearStats'), clearContSub: document.getElementById('clearContSub') };
 const bindUi = (id, fn) => { const el = document.getElementById(id); if (!el) return; el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', e => { e.stopPropagation(); e.currentTarget.blur(); Snd.gesture(); takeOver(); fn(); syncUi(); }); };
 bindUi('btnB3f', () => chooseDungeon('b3f'));
+bindUi('btnB5f', () => chooseDungeon('b5f'));
 bindUi('btnInf', () => chooseDungeon('endless'));
 bindUi('btnHub', () => returnToHub());
 bindUi('btnCont', () => chooseDungeon('endless'));
@@ -35,12 +36,16 @@ let uiLast = '';
 function syncUi() {
   const showHub = !!(L && L.hub && Game.phase === 'play'), showBack = !!(L && !L.hub && Game.phase === 'play'), showClear = Game.phase === 'clear';
   const lv = Share.lv.heart + Share.lv.sword + Share.lv.torch;
-  const k = [showHub, showBack, showClear, showClear ? Game.slain : 0, showClear ? Game.gold : 0, showClear ? lv : 0].join();
+  const k = [showHub, showBack, showClear, showClear ? Game.depth : 0, showClear ? Game.slain : 0, showClear ? Game.gold : 0, showClear ? lv : 0].join();
   if (k === uiLast) return; uiLast = k;
   if (uiEls.hubBar) uiEls.hubBar.hidden = !showHub;
   if (uiEls.btnHub) uiEls.btnHub.hidden = !showBack;
   if (uiEls.clearCard) uiEls.clearCard.hidden = !showClear;
-  if (showClear && uiEls.clearStats) uiEls.clearStats.textContent = `撃破 ${Game.slain}体 ・ ゴールド ${Game.gold} ・ 強化 +${lv}`;
+  if (showClear) {
+    if (uiEls.clearTitle) uiEls.clearTitle.textContent = `地下${Game.maxDepth || Game.depth}階 クリア！`;
+    if (uiEls.clearStats) uiEls.clearStats.textContent = `撃破 ${Game.slain}体 ・ ゴールド ${Game.gold} ・ 強化 +${lv}`;
+    if (uiEls.clearContSub) uiEls.clearContSub.textContent = `強化・HPを引き継いで B${Game.depth + 1}F から続行`;
+  }
 }
 // phones count the end of a touch as a real tap, not its start, so listen to all of them, before anything else
 for (const t of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) addEventListener(t, e => { if (e.code === 'KeyM' || e.target && e.target.closest && e.target.closest('#snd')) return; Snd.gesture(); }, { capture: true, passive: true });
@@ -110,7 +115,7 @@ function frameFx(dt, al = 1) { // everything that only needs to look right (inte
   const ox = lerp(o.px ?? o.x, o.x, al), oz = lerp(o.pz ?? o.z, o.z, al), oy = lerp(o.py ?? o.y, o.y, al);
   // camera follows smoothly and looks a little ahead
   camV.x = damp(camV.x, h.vx * 0.22, 2.5, dt); camV.z = damp(camV.z, h.vz * 0.22, 2.5, dt); const bz = mons.find(m => m.boss && m.awake), k2 = Math.max(0, 0.34 - Math.max(0, dist(o, h) - 5) * 0.06), px = (ox - hx) * k2 + (bz ? (lerp(bz.px ?? bz.x, bz.x, al) - hx) * 0.2 : 0), pz = (oz - hz) * k2 + (bz ? (lerp(bz.pz ?? bz.z, bz.z, al) - hz) * 0.2 : 0); // both stay in the picture
-  const fxT = L.hub ? lerp(hx + camV.x + px, 28.4, 0.55) : hx + camV.x + px, fzT = L.hub ? lerp(hz + camV.z + pz, 26.0, 0.55) : hz + camV.z + pz;
+  const fxT = L.hub ? lerp(hx + camV.x + px, 28.0, 0.68) : hx + camV.x + px, fzT = L.hub ? lerp(hz + camV.z + pz, 25.4, 0.68) : hz + camV.z + pz;
   view.focus.x = damp(view.focus.x, fxT, 5, dt); view.focus.z = damp(view.focus.z, fzT, 5, dt); view.focus.y = 0.5; U.uHero.value.set(hx, hy, hz); U.uHero2.value.set(ox, oy, oz);
   // the torch: flame, light, sway and flicker
   const lv = Share.lv.torch, tip = F.tip, ti = C0.tip; for (const q of party) q.dim = damp(q.dim, up(q) ? 1 : 0.3, 2, dt); const fl = 1 + 0.07 * Math.sin(T * 13.1) + 0.05 * Math.sin(T * 23.7 + 1) + 0.04 * Math.sin(T * 7.3 + 2), sz = (0.72 + lv * 0.04 + F.flare * 0.4) * F.dim * (0.94 + 0.06 * fl);
@@ -126,13 +131,13 @@ function frameFx(dt, al = 1) { // everything that only needs to look right (inte
   for (const m of mons) if (m.frz > 0) for (let i = 0; i < 5 && sn < 70; i++) { const a = i * 1.257 + m.x * 7, q = m.r * 0.95, k = Math.min(1, m.frz * 4); shards.setMatrixAt(sn++, _m.compose(_p.set(lerp(m.px ?? m.x, m.x, al) + Math.sin(a) * q, 0.12, lerp(m.pz ?? m.z, m.z, al) + Math.cos(a) * q), _q.setFromEuler(_e.set(-R90 + 0.35, a, 0, 'YXZ')), _s.setScalar((0.9 + (i % 3) * 0.35) * k * (0.7 + m.r)))); } shards.count = sn; shards.instanceMatrix.needsUpdate = true;
   const vis = []; for (const f of L.flames) { const d = Math.hypot(f.x - view.focus.x, f.z - view.focus.z); if (d > 21) continue; vis.push([d, f]); if (n < NFL) { flA.setXYZW(n, f.x, f.y, f.z, f.s); flB.setXYZW(n++, 0, 0, f.col, (f.x * 0.37 + f.z * 0.71) % 1); } }
   for (const p of L.shrine.peds) if (p.what === 'torch' && n < NFL) { flA.setXYZW(n, p.x, p.m.position.y + 0.17, p.z, 0.55); flB.setXYZW(n++, 0, 0, 1, 0.4); } flameGeo.instanceCount = n; flA.needsUpdate = flB.needsUpdate = true;
-  vis.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NF; i++) { const f = i > 1 ? vis[i - 2] && vis[i - 2][1] : null, V = U.uFl.value[i], C = U.uFlC.value[i]; if (!i) { V.set(tip.x, tip.y + 0.25, tip.z, F.dim * fl); C.set(1.5, 0.66, 0.17); } else if (i === 1) { V.set(ti.x, ti.y, ti.z, C0.dim * 0.8); C.set(0.2, 0.6, 1.5); } else if (f) { V.set(f.x, f.y + 0.3 * f.s, f.z, 0.9 + 0.1 * Math.sin(T * 12 + i)); C.set(f.col === 3 ? 0.95 : 1.5, f.col === 3 ? 0.38 : 0.68, f.col === 3 ? 1.5 : 0.18); } else V.set(0, -60, 0, 0); }
-  emberT += dt * (vis.length * 2.6 + 9); while (emberT > 1) { emberT--; if (fx() < 9 / (vis.length * 2.6 + 9)) part(PK.ember, tip.x + fx.r(-0.06, 0.06), tip.y + 0.3, tip.z + fx.r(-0.06, 0.06), fx.r(-0.3, 0.3) - F.vx * 0.05, fx.r(0.8, 1.7), fx.r(-0.3, 0.3), fx.r(0.5, 1.2), 0.055, 2.8, 1.15, 0.22); else if (vis.length) { const f = vis[Math.floor(fx() * vis.length)][1]; const ec = f.col === 3 ? [1.7, 0.65, 2.8] : [2.6, 1.0, 0.18]; part(PK.ember, f.x + fx.r(-0.1, 0.1) * f.s, f.y + 0.35 * f.s, f.z + fx.r(-0.1, 0.1) * f.s, fx.r(-0.25, 0.25), fx.r(0.6, 1.5), fx.r(-0.25, 0.25), fx.r(0.7, 1.7), 0.055, ...ec); } }
+  vis.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NF; i++) { const f = i > 1 ? vis[i - 2] && vis[i - 2][1] : null, V = U.uFl.value[i], C = U.uFlC.value[i]; if (!i) { V.set(tip.x, tip.y + 0.25, tip.z, F.dim * fl); C.set(1.5, 0.66, 0.17); } else if (i === 1) { V.set(ti.x, ti.y, ti.z, C0.dim * 0.8); C.set(0.2, 0.6, 1.5); } else if (f) { V.set(f.x, f.y + 0.3 * f.s, f.z, 0.9 + 0.1 * Math.sin(T * 12 + i)); C.set(f.col === 3 ? 0.95 : f.col === 1 ? 0.28 : 1.5, f.col === 3 ? 0.38 : f.col === 1 ? 0.88 : 0.68, f.col === 3 ? 1.5 : f.col === 1 ? 1.65 : 0.18); } else V.set(0, -60, 0, 0); }
+  emberT += dt * (vis.length * 2.6 + 9); while (emberT > 1) { emberT--; if (fx() < 9 / (vis.length * 2.6 + 9)) part(PK.ember, tip.x + fx.r(-0.06, 0.06), tip.y + 0.3, tip.z + fx.r(-0.06, 0.06), fx.r(-0.3, 0.3) - F.vx * 0.05, fx.r(0.8, 1.7), fx.r(-0.3, 0.3), fx.r(0.5, 1.2), 0.055, 2.8, 1.15, 0.22); else if (vis.length) { const f = vis[Math.floor(fx() * vis.length)][1]; const ec = f.col === 3 ? [1.7, 0.65, 2.8] : f.col === 1 ? [0.45, 1.45, 2.8] : [2.6, 1.0, 0.18]; part(PK.ember, f.x + fx.r(-0.1, 0.1) * f.s, f.y + 0.35 * f.s, f.z + fx.r(-0.1, 0.1) * f.s, fx.r(-0.25, 0.25), fx.r(0.6, 1.5), fx.r(-0.25, 0.25), fx.r(0.7, 1.7), 0.055, ...ec); } }
   if (up(C0) && fx() < dt * 9) part(PK.dust, ti.x + fx.r(-0.15, 0.15), ti.y + fx.r(-0.1, 0.1), ti.z + fx.r(-0.15, 0.15), fx.r(-0.1, 0.1), -0.35, fx.r(-0.1, 0.1), 1.1, 0.05, 0.6, 1.3, 2.4); dustT += dt * 22; while (dustT > 1) { dustT--; dust(); } stepParticles(dt); partU.uTexel.value = view.lh / view.h;
   for (const A of arcs) if (A.m.visible) { A.t += dt; const p = A.t / A.d; if (p >= 1) A.m.visible = false; else A.m.material.uniforms.p.value = p; }
   markN = 0; for (const s of stains) { s.t += dt; mark(1, s.x, s.z, s.s * Math.min(1, 0.5 + s.t * 4), s.k, clamp((24 - s.t) / 3, 0, 1) * 0.62, s.k); } for (let i = stains.length - 1; i >= 0; i--) if (stains[i].t > 24) stains.splice(i, 1);
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = r.t / 0.4; if (k >= 1) { rings.splice(i, 1); continue; } mark(4, r.x, r.z, r.r * (0.35 + 0.65 * Math.sqrt(k)), 0, (1 - k) * 0.9, r.col ?? (r.ice ? 1 : 0)); }
-  if (L.hub && L.portals) L.portals.forEach((P, i) => mark(4, P.x, P.z + 0.15, 0.78 + Math.sin(T * 3 + i * 2) * 0.06, 0, 0.58, P.id === 'b3f' ? 0 : 2));
+  if (L.hub && L.portals) L.portals.forEach((P, i) => mark(4, P.x, P.z + 0.15, 0.78 + Math.sin(T * 3 + i * 2) * 0.06, 0, 0.58, P.id === 'b3f' ? 0 : P.id === 'b5f' ? 1 : 2));
   for (const q of party) { const qx = lerp(q.px ?? q.x, q.x, al), qz = lerp(q.pz ?? q.z, q.z, al); mark(0, qx, qz, 0.52, 0, 0.62); if (q.state === 'down') mark(4, qx, qz, 0.75, 0, 0.35 + 0.6 * q.rev, q.id); } if (Game.mode === 'player' && up(h)) mark(4, hx, hz, 0.52, 0, 0.5, h.id); for (const m of mons) { if (dist(m, h) > 22) continue; const mx = lerp(m.px ?? m.x, m.x, al), mz = lerp(m.pz ?? m.z, m.z, al), my = lerp(m.py ?? m.air, m.air, al); mark(0, mx, mz, m.r * 1.55 * (1 - Math.min(0.4, my * 0.25)), 0, 0.6 * (1 - Math.min(0.5, my * 0.2))); const Z = m.zone; if (Z) { if (Z.type === 'c') mark(2, Z.x, Z.z, Z.r, 0, clamp(Z.k, 0, 1)); else mark(3, Z.x, Z.z, Z.len, Z.a, clamp(Z.k, 0, 1), 0, Z.w); } }
   for (const b of L.breaks) if (b.alive && markN < NM - 4 && dist(b, h) < 16) mark(0, b.x, b.z, 0.6, 0, 0.5); markGeo.instanceCount = markN; mkA.needsUpdate = mkB.needsUpdate = true;
   postMat.uniforms.uHurt.value = Game.hurt; postMat.uniforms.uFade.value = 1 - Game.fade;
@@ -182,4 +187,4 @@ Object.defineProperty(window.__game, '_', { value: { get L() { return L; }, get 
 const qs = new URLSearchParams(location.search); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
 document.addEventListener('visibilitychange', () => { prev = 0; });
 const qd = qs.get('dungeon');
-startRun(+(qs.get('seed') || (Date.now() ^ Math.random() * 1e9) >>> 0), qd === 'b3f' || qd === 'endless' ? qd : null); if (qs.get('depth')) enterDepth(+qs.get('depth')); syncUi(); requestAnimationFrame(frame);
+startRun(+(qs.get('seed') || (Date.now() ^ Math.random() * 1e9) >>> 0), qd === 'b3f' || qd === 'b5f' || qd === 'endless' ? qd : null); if (qs.get('depth')) enterDepth(+qs.get('depth')); syncUi(); requestAnimationFrame(frame);

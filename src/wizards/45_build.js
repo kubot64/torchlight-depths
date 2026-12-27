@@ -106,7 +106,7 @@ const moonPanes = [];
 
 function buildStairs(L, g, st = L.stairs) {
   const { x0, z0 } = st, S = L.th.stone, n = 7, D = 3 / n; let c;
-  const trim = st.id === 'b3f' ? [0.68, 0.52, 0.24] : st.id === 'endless' ? [0.46, 0.34, 0.68] : S;
+  const trim = st.id === 'b3f' ? [0.68, 0.52, 0.24] : st.id === 'b5f' ? [0.24, 0.54, 0.72] : st.id === 'endless' ? [0.46, 0.34, 0.68] : S;
   const X0 = x0 - 0.5, X1 = x0 + 1.5, Z1 = z0 + 2.5, Z0 = z0 - 0.5;
   for (let k = 0; k < n; k++) { const y = -(k + 1) * 0.3, z = Z1 - k * D; c = S.map(v => v * (1.0 - k * 0.105)); g.quad([X0, y, z], [X1, y, z], [X1, y, z - D], [X0, y, z - D], c); g.quad([X0, y - 0.3, z - D + 0.001], [X1, y - 0.3, z - D + 0.001], [X1, y, z - D + 0.001], [X0, y, z - D + 0.001], c.map(v => v * 0.6)); g.block(X0 + 0.04, y, z - D, X1 - 0.04, y + 0.025, z - 0.02, c.map(v => v * 1.15), 0.01); }
   for (let k = 0; k < 6; k++) { const z = Z0 + k * 0.5; c = S.map(v => v * 0.7 * (0.85 + fx() * 0.3)); g.quad([X0, -2.4, z + 0.5], [X0, -2.4, z], [X0, 0, z], [X0, 0, z + 0.5], c); }

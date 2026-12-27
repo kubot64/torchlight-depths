@@ -8,13 +8,13 @@ const THEMES = [
 ];
 const H_WALL = 3, H_LOW = 0.52;
 
-function makeLevel(depth, seed) {
-  for (let t = 0; t < 40; t++) { const L = tryLevel(depth, (seed + t * 7919) >>> 0); if (L) return L; }
+function makeLevel(depth, seed, dungeon = 'endless') {
+  for (let t = 0; t < 40; t++) { const L = tryLevel(depth, (seed + t * 7919) >>> 0, dungeon); if (L) return L; }
   throw new Error('level generation failed');
 }
-function tryLevel(depth, seed) {
+function tryLevel(depth, seed, dungeon = 'endless') {
   const r = RNG(seed), ti = (depth - 1) % 4, th = THEMES[ti], boss = depth % 3 === 0, loop = Math.floor((depth - 1) / 4);
-  const L = { depth, seed, th, ti, boss, loop, rooms: [], corr: [], doors: [], lights: [], flames: [], chests: [], breaks: [], spikes: [], blades: [], spawns: [], props: [], puddles: [],
+  const L = { depth, seed, dungeon, th, ti, boss, loop, rooms: [], corr: [], doors: [], lights: [], flames: [], chests: [], breaks: [], spikes: [], blades: [], spawns: [], props: [], puddles: [],
     floor: new Uint8Array(GW * GH), block: new Uint8Array(GW * GH), room: new Int8Array(GW * GH).fill(-1), trap: new Uint8Array(GW * GH), hmap: new Float32Array(GW * GH), noPlace: new Uint8Array(GW * GH), hs: new Float32Array(GW * GH).fill(0.5) };
   const id = (x, z) => z * GW + x; L.id = id;
   // ---- rooms as a tree on a 3 x 3 grid
@@ -195,15 +195,16 @@ function furnishCorridor(L, C, r) {
 }
 
 function populate(L, r) {
-  const d = L.depth, mix = { halls: ['skel', 'rats', 'bats', 'mage', 'slime', 'golem'], cells: ['slime', 'bats', 'rats', 'golem', 'skel', 'mage'], crypt: ['skel', 'mage', 'bats', 'rats', 'golem', 'slime'], forge: ['golem', 'slime', 'mage', 'skel', 'bats', 'rats'] }[L.th.name];
+  const d = L.depth, starter = L.dungeon === 'b3f';
+  const mix = starter ? ['slime', 'rats', 'bats'] : { halls: ['skel', 'rats', 'bats', 'mage', 'slime', 'golem'], cells: ['slime', 'bats', 'rats', 'golem', 'skel', 'mage'], crypt: ['skel', 'mage', 'bats', 'rats', 'golem', 'slime'], forge: ['golem', 'slime', 'mage', 'skel', 'bats', 'rats'] }[L.th.name];
   const open = (R, far) => { for (let t = 0; t < 60; t++) { const x = r.i(R.x0 + 1, R.x1 - 1), z = r.i(R.z0 + 1, R.z1 - 1), i = L.id(x, z); if (L.block[i] || L.trap[i]) continue; if (far && Math.hypot(x - R.cx, z - R.cz) < 2.5 && t < 30) continue; return [x, z]; } return null; };
   const put = (kind, R, o = {}) => { const c = o.at || open(R, R === L.start); if (c) L.spawns.push({ kind, x: c[0] + r.r(-0.2, 0.2), z: c[1] + r.r(-0.2, 0.2), room: R.i, ...o }); return c; };
   L.rooms.forEach((R, k) => {
-    if (R.kind === 'key' && L.boss) { const bk = ['warden', 'ooze', 'lich'][(Math.floor(d / 3) - 1) % 3]; put(bk, R, { at: [Math.round(R.cx), Math.round(R.cz) - 1] }); for (const g of bk === 'warden' ? ['skel', 'bat'] : bk === 'ooze' ? ['slime', 'bat'] : ['mage', 'bat']) put(g, R); return; }
+    if (R.kind === 'key' && L.boss) { const bk = starter ? 'ooze' : ['warden', 'ooze', 'lich'][(Math.floor(d / 3) - 1) % 3]; put(bk, R, { at: [Math.round(R.cx), Math.round(R.cz) - 1] }); for (const g of bk === 'warden' ? ['skel', 'bat'] : bk === 'ooze' ? ['slime', 'bat'] : ['mage', 'bat']) put(g, R); return; }
     let budget = R === L.start ? 3.6 + d * 0.5 : R.kind === 'exit' ? 2.9 + d * 0.35 : 6.8 + d * 0.95; budget = Math.min(budget, 14.5);
-    let t = r.i(0, 5) + k, first = true; if (d === 1) { t = [1, 0, 4, 2][k % 4]; }
+    let t = r.i(0, mix.length - 1) + k, first = true; if (d === 1 && !starter) { t = [1, 0, 4, 2][k % 4]; }
     while (budget > 0) {
-      const w = d === 1 && k < 4 && first ? ['bats', 'mage', 'golem', 'skel'][k] : mix[t++ % mix.length]; first = false;
+      const w = d === 1 && k < 4 && first ? (starter ? ['slime', 'rats', 'bats', 'slime'][k] : ['bats', 'mage', 'golem', 'skel'][k]) : mix[t++ % mix.length]; first = false;
       if (w === 'rats') { const c = put('rat', R); if (c) for (let q = 1, n = Math.min(4, 2 + (d > 2) + r.i(0, 1)); q < n; q++) put('rat', R, { at: [c[0] + r.r(-0.4, 0.4), c[1] + r.r(-0.4, 0.4)] }); budget -= 1.7; }
       else if (w === 'bats') { const c = put('bat', R); if (c) for (let q = 1, n = Math.min(3, 2 + (d > 2) + r.i(0, 1)); q < n; q++) put('bat', R, { at: [c[0] + r.r(-0.4, 0.4), c[1] + r.r(-0.4, 0.4)] }); budget -= 1.8; }
       else if (w === 'skel') { put('skel', R); budget -= 1.35; }
@@ -212,7 +213,7 @@ function populate(L, r) {
       else { put('golem', R); budget -= 2.2; }
     }
   });
-  for (const C of L.corr) if (r.ch(0.88)) { const m = Math.round((C.s + C.e) / 2), kind = r.pick(['rat', 'bat', 'slime', 'mage']); for (let q = 0; q < (kind === 'rat' || kind === 'bat' ? 2 : 1); q++) L.spawns.push({ kind, x: C.hor ? m + q : C.k + q, z: C.hor ? C.k + q : m + q, room: C.i }); }
+  for (const C of L.corr) if (r.ch(0.88)) { const m = Math.round((C.s + C.e) / 2), kind = r.pick(starter ? ['slime', 'rat', 'bat'] : ['rat', 'bat', 'slime', 'mage']); for (let q = 0; q < (kind === 'rat' || kind === 'bat' ? 2 : 1); q++) L.spawns.push({ kind, x: C.hor ? m + q : C.k + q, z: C.hor ? C.k + q : m + q, room: C.i }); }
 }
 
 // entrance sanctuary: two side-by-side staircases leading to the 3-floor trial (left) and the endless abyss (right)

@@ -74,8 +74,8 @@ const makeBot = n => ({
     }
     for (const m of mons) {
       if (m.dead || !m.awake || m.frz > 0 || !clearLine(h.x, h.z, m.x, m.z, 0.08, false, false)) continue; const d = dist(m, h);
-      if (m.kind === 'skel' && m.state === 'wind' && d < 2.1 && m.tgt === h) { if (m.t < 0.05 || !m[pk]) m[pk] = this.r() < 0.8 ? 'dodge' : 'miss'; const left = m.windT - m.t; if (m[pk] === 'dodge' && left < 0.2 && can && h.rollCd <= 0) { const a = this.escape([m], Math.atan2(h.x - m.x, h.z - m.z)); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; m[pk] = 'miss'; return true; } }
-      else if ((m.kind === 'rat' && m.state === 'dart' || m.kind === 'bat' && m.state === 'swoop') && !m.hitDone && d < 2.0 && m.tgt === h) { if (m.t < 0.05 || !m[pk]) m[pk] = this.r() < 0.48 ? 'dodge' : 'miss'; if (m[pk] === 'dodge' && can && h.rollCd <= 0) { const a = this.escape([m], m.a + this.side * 1.4); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; m[pk] = 'miss'; return true; } }
+      if ((m.kind === 'skel' || m.kind === 'goblin' || m.kind === 'orc') && m.state === 'wind' && d < (m.kind === 'orc' ? 2.4 : 2.1) && m.tgt === h) { if (m.t < 0.05 || !m[pk]) m[pk] = this.r() < 0.8 ? 'dodge' : 'miss'; const left = m.windT - m.t; if (m[pk] === 'dodge' && left < 0.2 && can && h.rollCd <= 0) { const a = this.escape([m], Math.atan2(h.x - m.x, h.z - m.z)); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; m[pk] = 'miss'; return true; } }
+      else if (((m.kind === 'rat' || m.kind === 'snake') && m.state === 'dart' || m.kind === 'bat' && m.state === 'swoop') && !m.hitDone && d < 2.1 && m.tgt === h) { if (m.t < 0.05 || !m[pk]) m[pk] = this.r() < 0.5 ? 'dodge' : 'miss'; if (m[pk] === 'dodge' && can && h.rollCd <= 0) { const a = this.escape([m], m.a + this.side * 1.4); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; m[pk] = 'miss'; return true; } }
       else if (m.boss && m.state === 'charge' && d < 3 && can && h.rollCd <= 0) { const a = this.escape([m], m.a + this.side * R90); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; return true; }
     }
     return false;
@@ -85,13 +85,13 @@ const makeBot = n => ({
   // keep a spell's distance, cast from range, backpedal and kite away whenever enemies close in. fire goes for what ice has frozen
   fight(I, dt, foes, o) {
     const h = hero, fire = h.kind === 'fire'; let best = null, bs = 1e9;
-    for (const m of foes) { const d = dist(m, h), see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, false); if (!see && d > 6.5) continue; let s = d + (see ? 0 : 6) - (m === this.target ? 0.9 : 0) + (m.guard && m.tgt === h ? 0.9 : 0) + (m.boss ? 0.5 : 0) - (m.tgt === o && dist(m, o) < 2.2 ? 0.8 : 0) - (see && m.kind === 'mage' ? 0.7 : 0) - (!fire && m.kind === 'golem' && !(m.frz > 0) ? 0.9 : 0); if (m.frz > 0.25) s += fire ? -4 : 3.5; if (s < bs) { bs = s; best = m; } }
+    for (const m of foes) { const d = dist(m, h), see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, false); if (!see && d > 6.5) continue; let s = d + (see ? 0 : 6) - (m === this.target ? 0.9 : 0) + (m.guard && m.tgt === h ? 0.9 : 0) + (m.boss ? 0.5 : 0) - (m.tgt === o && dist(m, o) < 2.2 ? 0.8 : 0) - (see && (m.kind === 'mage' || m.kind === 'ghost' || m.kind === 'demon') ? 0.7 : 0) - (!fire && (m.kind === 'golem' || m.kind === 'gargoyle' || m.kind === 'demon') && !(m.frz > 0) ? 0.9 : 0); if (m.frz > 0.25) s += fire ? -4 : 3.5; if (s < bs) { bs = s; best = m; } }
     if (!best) return false; const m = this.target = best, d = dist(m, h) - m.r, see = clearLine(h.x, h.z, m.x, m.z, 0.12, false, false); this.fighting = m.kind;
-    const safeOf = q => (q.boss ? 4.4 : q.kind === 'golem' ? 4.0 : q.kind === 'mage' ? 2.8 : 3.4) + q.r;
+    const safeOf = q => (q.boss ? 4.4 : q.kind === 'golem' || q.kind === 'orc' || q.kind === 'demon' ? 4.0 : q.kind === 'mage' || q.kind === 'ghost' ? 2.8 : 3.4) + q.r;
     const visFoes = foes.filter(q => clearLine(h.x, h.z, q.x, q.z, 0.08, false, false));
     const near = visFoes.filter(q => !(q.frz > 0.3) && dist(q, h) < safeOf(q));
     const danger = visFoes.filter(q => !(q.frz > 0.3) && dist(q, h) < 2.1 + q.r);
-    const keep = m.boss ? 5.2 : m.kind === 'golem' ? 4.8 : 4.5;
+    const keep = m.boss ? 5.2 : m.kind === 'golem' || m.kind === 'orc' || m.kind === 'demon' ? 4.8 : 4.5;
     if (h.state === 'attack') {
       const A = ATK[h.combo];
       if (danger.length && h.t > A.end && h.rollCd <= 0) { const a = this.escape(visFoes); I.mx = Math.sin(a); I.mz = Math.cos(a); I.dodge = true; this.back = 0.45; this.ba = a; return true; }

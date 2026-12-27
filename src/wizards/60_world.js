@@ -262,24 +262,27 @@ function hitMon(m, dmg, nx, nz, kb, heavy, trap = false, el = '') {
   if (m.kind === 'skel' && !trap && front && m.guard && !heavy && !(m.frz > 0)) { // shield up: the blow rings off
     m.kx += nx * 1.6; m.kz += nz * 1.6; m.blockT = 0.22; snd('clank', 0.9, m); pause(0.02); burst(PK.spark, 9, m.x - nx * 0.35, 0.95, m.z - nz * 0.35, 2.2, 2.2, 0.32, 0.06, SPARK, -nx * 2, -nz * 2); return false;
   }
-  if (el === 'fire' && m.frz > 0) { dmg *= m.kind === 'golem' ? 2.5 : 2; heavy = true; m.frz = 0; Game.melts = (Game.melts || 0) + 1; snd('shatter', 1, m); pause(0.036); burst(PK.puff, 16, m.x, 0.7, m.z, 1.7, 1.8, 0.9, 0.13, STEAM); burst(PK.chip, 18, m.x, 0.7, m.z, 3, 3.2, 0.8, 0.09, [0.55, 1.0, 1.4]); rings.push({ x: m.x, z: m.z, r: 1.5, t: 0, ice: true }); if (m.kind === 'golem') for (let i = 0; i < 3; i++) Piles.stone.add(m.x, 0.8, m.z, nx * 2 + fx.r(-1.5, 1.5), 3.4, nz * 2 + fx.r(-1.5, 1.5), 0.85); for (const o of mons) if (o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) < 1.5 + o.r) o.slow = Math.max(o.slow || 0, 1.5); }
-  if (el === 'ice') { m.slow = Math.max(m.slow || 0, 1.8); m.chill = (m.chillT > Game.t ? m.chill : 0) + (heavy ? 2 : 1); m.chillT = Game.t + 2.5; const need = m.kind === 'bat' ? 1 : 2; if (m.chill >= need && !m.boss) { if (!(m.frz > 0)) snd('freeze', 0.5, m); m.frz = m.kind === 'bat' ? 1.9 : 2.2; m.chill = 0; m.zone = null; } else if (heavy) m.slow = 3; }
+  if (el === 'fire' && m.frz > 0) { dmg *= m.kind === 'golem' ? 2.5 : m.kind === 'gargoyle' ? 2.2 : 2; heavy = true; m.frz = 0; Game.melts = (Game.melts || 0) + 1; snd('shatter', 1, m); pause(0.036); burst(PK.puff, 16, m.x, 0.7, m.z, 1.7, 1.8, 0.9, 0.13, STEAM); burst(PK.chip, 18, m.x, 0.7, m.z, 3, 3.2, 0.8, 0.09, [0.55, 1.0, 1.4]); rings.push({ x: m.x, z: m.z, r: 1.5, t: 0, ice: true }); if (m.kind === 'golem' || m.kind === 'gargoyle') for (let i = 0; i < 3; i++) Piles.stone.add(m.x, 0.8, m.z, nx * 2 + fx.r(-1.5, 1.5), 3.4, nz * 2 + fx.r(-1.5, 1.5), 0.85); for (const o of mons) if (o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) < 1.5 + o.r) o.slow = Math.max(o.slow || 0, 1.5); }
+  if (el === 'ice') { if (m.kind === 'demon') dmg *= 1.35; m.slow = Math.max(m.slow || 0, 1.8); m.chill = (m.chillT > Game.t ? m.chill : 0) + (heavy ? 2 : 1); m.chillT = Game.t + 2.5; const need = m.kind === 'bat' ? 1 : 2; if (m.chill >= need && !m.boss) { if (!(m.frz > 0)) snd('freeze', 0.5, m); m.frz = m.kind === 'bat' ? 1.9 : 2.2; m.chill = 0; m.zone = null; } else if (heavy) m.slow = 3; }
   m.hp -= dmg; m.flash = 1; m.awake = true; m.hitT = 0; Bot.progress(); alert(m);
-  const w = m.boss ? 0.12 : m.kind === 'golem' ? 0.32 : 1; m.kx += nx * kb * w; m.kz += nz * kb * w; const y = m.kind === 'rat' ? 0.35 : m.kind === 'slime' ? 0.4 : m.kind === 'bat' ? 0.35 + m.air : m.boss ? 1.4 : 0.95;
+  const w = m.boss ? 0.12 : m.kind === 'golem' ? 0.32 : m.kind === 'orc' || m.kind === 'demon' ? 0.45 : 1; m.kx += nx * kb * w; m.kz += nz * kb * w; const y = m.kind === 'rat' || m.kind === 'snake' ? 0.35 : m.kind === 'slime' ? 0.4 : m.kind === 'bat' || m.kind === 'gargoyle' || m.kind === 'ghost' ? 0.4 + m.air : m.boss ? 1.4 : 0.95;
   snd('hit', heavy ? 0.9 : 0.6, m); if (heavy) pause(0.032); shake(heavy ? 0.12 : 0.045);
   burst(PK.spark, heavy ? 14 : 8, m.x - nx * m.r * 0.7, y, m.z - nz * m.r * 0.7, 2.6, 2.4, 0.28, 0.07, SPARK, nx * 3, nz * 3);
   if (m.kind === 'slime' || m.kind === 'ooze') { burst(PK.drop, 12, m.x, y, m.z, 1.9, 2.8, 0.7, 0.09, GOO, nx * 2, nz * 2); snd('slime', 0.8, m); }
-  else if (m.kind === 'rat') { burst(PK.drop, 7, m.x, y, m.z, 1.4, 2, 0.5, 0.07, BLOOD, nx * 2, nz * 2); snd('squeal', 0.7, m); }
+  else if (m.kind === 'rat' || m.kind === 'snake' || m.kind === 'goblin') { burst(PK.drop, 8, m.x, y, m.z, 1.5, 2, 0.5, 0.07, m.kind === 'snake' ? GOO : BLOOD, nx * 2, nz * 2); snd('squeal', 0.65, m); }
   else if (m.kind === 'bat') { burst(PK.drop, 7, m.x, y, m.z, 1.4, 1.8, 0.5, 0.07, BLOOD, nx * 2, nz * 2); snd('bat', 0.7, m); }
-  else if (m.kind === 'golem') { burst(PK.chip, 12, m.x, y, m.z, 2.2, 2.6, 0.8, 0.08, CHIP, nx * 2, nz * 2); snd('clank', 0.55, m); if (fx() < 0.45) Piles.stone.add(m.x, y, m.z, nx * 2 + fx.r(-1, 1), 3, nz * 2 + fx.r(-1, 1), 0.7); }
+  else if (m.kind === 'golem' || m.kind === 'gargoyle') { burst(PK.chip, 12, m.x, y, m.z, 2.2, 2.6, 0.8, 0.08, CHIP, nx * 2, nz * 2); snd('clank', 0.55, m); if (fx() < 0.45) Piles.stone.add(m.x, y, m.z, nx * 2 + fx.r(-1, 1), 3, nz * 2 + fx.r(-1, 1), 0.7); }
+  else if (m.kind === 'ghost') { burst(PK.puff, 10, m.x, y, m.z, 1.8, 1.8, 0.5, 0.08, FROST, nx * 2, nz * 2); snd('freeze', 0.45, m); }
+  else if (m.kind === 'demon') { burst(PK.ember, 12, m.x, y, m.z, 2.2, 2.4, 0.5, 0.08, [3.0, 0.9, 0.18], nx * 2, nz * 2); snd('hit', 0.85, m); }
+  else if (m.kind === 'orc') { burst(PK.drop, 10, m.x, y, m.z, 1.8, 2.2, 0.6, 0.08, BLOOD, nx * 2, nz * 2); snd('hit', 0.8, m); }
   else if (m.kind === 'mage' || m.kind === 'lich') { burst(PK.spark, 10, m.x, y, m.z, 2.0, 2.4, 0.45, 0.07, HEX, nx * 2, nz * 2); snd('bone', 0.45, m); }
   else { burst(PK.chip, 9, m.x, y, m.z, 1.8, 2.6, 0.8, 0.08, CHIP, nx * 2, nz * 2); snd('bone', 0.5, m); if (fx() < 0.4) Piles.bone.add(m.x, y, m.z, nx * 2 + fx.r(-1, 1), 3, nz * 2 + fx.r(-1, 1), 0.7); }
   if (m.hp <= 0) { kill(m, nx, nz, heavy); return true; }
   if (m.kind === 'slime' && m.size > 0.75) { split(m, nx, nz); return true; }
   if (m.boss) { m.stag = (m.stag || 0) + dmg; if (heavy && m.stag > m.maxHp * 0.16 && m.state !== 'leap' && m.state !== 'charge') { m.stag = 0; m.state = 'stun'; m.t = 0; m.stunT = 0.7; m.zone = null; } return true; }
-  if (m.kind === 'skel') { if (m.guard && heavy) snd('clank', 0.7, m); m.guard = false; m.state = 'stun'; m.t = 0; m.stunT = heavy ? 0.7 : 0.26; }
-  else if (m.kind === 'mage') { const broke = m.state === 'cast'; if (broke) { rings.push({ x: m.x, z: m.z, r: 0.95, t: 0, col: 2 }); burst(PK.spark, 12, m.x, 1.0, m.z, 2.2, 2.2, 0.4, 0.07, HEX); } m.state = 'stun'; m.t = 0; m.stunT = heavy ? 0.65 : broke ? 0.52 : 0.22; }
-  else if (m.kind === 'golem' && heavy) { m.state = 'stun'; m.t = 0; m.stunT = 0.55; m.zone = null; }
+  if (m.kind === 'skel' || m.kind === 'goblin') { if (m.guard && heavy) snd('clank', 0.7, m); m.guard = false; m.state = 'stun'; m.t = 0; m.stunT = heavy ? 0.7 : 0.26; }
+  else if (m.kind === 'mage' || m.kind === 'ghost') { const broke = m.state === 'cast'; if (broke) { rings.push({ x: m.x, z: m.z, r: 0.95, t: 0, col: m.kind === 'ghost' ? 1 : 2 }); burst(PK.spark, 12, m.x, 1.0, m.z, 2.2, 2.2, 0.4, 0.07, m.kind === 'ghost' ? FROST : HEX); } m.state = 'stun'; m.t = 0; m.stunT = heavy ? 0.65 : broke ? 0.52 : 0.22; }
+  else if ((m.kind === 'golem' || m.kind === 'orc' || m.kind === 'gargoyle' || m.kind === 'demon') && heavy) { m.state = 'stun'; m.t = 0; m.stunT = 0.55; m.zone = null; }
   return true;
 }
 function kill(m, nx = 0, nz = 0, heavy = false) {
@@ -289,6 +292,12 @@ function kill(m, nx = 0, nz = 0, heavy = false) {
   else if (m.kind === 'rat') { th(Piles.meat, 0.3, 1, 3); stain(m.x, m.z, 0.42, false); gold = rnd.i(1, 2); }
   else if (m.kind === 'bat') { th(Piles.meat, 0.4 + m.air, 0.9, 3); stain(m.x, m.z, 0.38, false); snd('bat', 0.85, m); gold = rnd.i(2, 3); }
   else if (m.kind === 'slime') { th(Piles.goo, 0.4, 0.6 + m.size * 0.5, m.size > 0.75 ? 8 : 5); stain(m.x, m.z, 0.7 * m.size, true); snd('slime', 1, m); gold = m.size > 0.75 ? 3 : rnd.i(1, 2); }
+  else if (m.kind === 'goblin') { th(Piles.meat, 0.6, 0.95, 5); stain(m.x, m.z, 0.52, false); snd('squeal', 0.85, m); gold = rnd.i(2, 4); }
+  else if (m.kind === 'orc') { th(Piles.meat, 0.9, 1.2, 7); th(Piles.bone, 0.9, 1.1, 5); stain(m.x, m.z, 0.75, false); snd('slam', 0.5, m); gold = rnd.i(5, 7); }
+  else if (m.kind === 'gargoyle') { th(Piles.stone, 0.8 + m.air * 0.5, 1.0, 9); snd('slam', 0.55, m); burst(PK.chip, 20, m.x, 0.8 + m.air * 0.5, m.z, 2.6, 3.2, 0.85, 0.08, CHIP, nx * 2, nz * 2); gold = rnd.i(5, 7); }
+  else if (m.kind === 'snake') { th(Piles.goo, 0.3, 0.8, 5); stain(m.x, m.z, 0.48, true); snd('slime', 0.7, m); gold = rnd.i(2, 3); }
+  else if (m.kind === 'ghost') { snd('freeze', 0.7, m); rings.push({ x: m.x, z: m.z, r: 1.35, t: 0, ice: true }); burst(PK.puff, 18, m.x, 0.9, m.z, 2.4, 2.6, 0.75, 0.09, FROST, nx * 2, nz * 2); gold = rnd.i(4, 6); }
+  else if (m.kind === 'demon') { th(Piles.bone, 1.0, 1.1, 7); stain(m.x, m.z, 0.8, false); snd('blast', 0.75, m); rings.push({ x: m.x, z: m.z, r: 1.55, t: 0, col: 0 }); burst(PK.ember, 28, m.x, 1.0, m.z, 3.4, 3.4, 0.8, 0.09, [3.0, 1.0, 0.18], nx * 2, nz * 2); gold = rnd.i(6, 9); }
   else if (m.kind === 'mage') { th(Piles.bone, 0.9, 0.9, 6); th(Piles.skull, 1.3, 1, 1); snd('hex', 0.75, m); rings.push({ x: m.x, z: m.z, r: 1.3, t: 0, col: 2 }); glow.hex.x = m.x; glow.hex.z = m.z; glow.hex.k = 1.1; burst(PK.spark, 18, m.x, 0.9, m.z, 2.6, 3, 0.65, 0.08, HEX, nx * 2, nz * 2); gold = rnd.i(4, 6); }
   else if (m.kind === 'golem') { th(Piles.stone, 0.8, 1.1, 10); snd('slam', 0.55, m); rings.push({ x: m.x, z: m.z, r: 1.5, t: 0, col: 0 }); burst(PK.chip, 24, m.x, 0.8, m.z, 2.8, 3.4, 0.9, 0.09, CHIP, nx * 2, nz * 2); gold = rnd.i(5, 8); }
   else { th(m.kind === 'ooze' ? Piles.goo : Piles.bone, 1.6, 1.5, 30); if (m.kind !== 'ooze') th(Piles.skull, 2, 1.6, 2); else stain(m.x, m.z, 2, true); if (m.kind === 'lich') { rings.push({ x: m.x, z: m.z, r: 3.4, t: 0, col: 2 }); glow.hex.x = m.x; glow.hex.z = m.z; glow.hex.k = 2.0; burst(PK.spark, 44, m.x, 1.3, m.z, 5.5, 5, 0.9, 0.1, HEX); } snd('roar', 1); snd('bone', 1); shake(0.42); pause(0.24); burst(PK.spark, 40, m.x, 1.3, m.z, 5, 5, 0.7, 0.09, SPARK); gold = 26 + k * 4; dropItem('key', m.x, m.z, 1.2); dropItem('potion', m.x, m.z, 1); for (const o of mons) if (!o.dead && !o.boss) { o.state = 'flee'; o.t = 0; o.fleeT = 2; } }

@@ -3,9 +3,10 @@ const rot = (b, x, y = 0, z = 0) => b.rotation.set(x, y, z), tipV = new V3();
 function legs(B, ph, amt, lift = 0.95, sw = 0.72) {
   B.legL.rotation.x = -Math.sin(ph) * sw * amt; B.legR.rotation.x = Math.sin(ph) * sw * amt; B.shinL.rotation.x = amt * lift * Math.max(0, Math.cos(ph)) + 0.06; B.shinR.rotation.x = amt * lift * Math.max(0, -Math.cos(ph)) + 0.06;
 }
-function poseWizard(h, dt) {
+function poseWizard(h, dt, al = 1) {
   const B = h.rig.B, mesh = h.rig.mesh, want = h.state === 'roll' || !up(h) ? 0 : clamp(h.spd / BASE.speed, 0, 1.15); h.amt = damp(h.amt, want, 14, dt); const A = h.amt, ph = h.ph, T = U.uTime.value + h.id * 1.7, ice = h.kind === 'ice';
-  mesh.position.set(h.x, h.y, h.z); mesh.rotation.set(0, h.a, 0); const fwd = h.vx * Math.sin(h.a) + h.vz * Math.cos(h.a) >= -0.2 ? 1 : -1; legs(B, ph * fwd, A, 0.8, 0.62);
+  const rx = lerp(h.px ?? h.x, h.x, al), ry = lerp(h.py ?? h.y, h.y, al), rz = lerp(h.pz ?? h.z, h.z, al), ra = (h.pa ?? h.a) + angDiff(h.pa ?? h.a, h.a) * al;
+  mesh.position.set(rx, ry, rz); mesh.rotation.set(0, ra, 0); const fwd = h.vx * Math.sin(h.a) + h.vz * Math.cos(h.a) >= -0.2 ? 1 : -1; legs(B, ph * fwd, A, 0.8, 0.62);
   const bob = Math.abs(Math.sin(ph)) * 0.05 * A, br = Math.sin(T * 2.1) * 0.012; B.hips.position.y = 0.72 + bob; rot(B.hips, 0, Math.sin(ph) * 0.1 * A, 0); rot(B.spine, 0.07 + 0.13 * A + br, -Math.sin(ph) * 0.13 * A, Math.cos(ph) * 0.03 * A); rot(B.head, -0.04 - 0.08 * A, Math.sin(ph) * 0.07 * A + Math.sin(T * 0.7) * 0.16 * (1 - A), 0); rot(B.hat2, -0.1 - 0.28 * A + Math.sin(ph * 2) * 0.09 * A, 0, Math.sin(T * 1.3) * 0.05);
   // the staff is carried upright and rocks with each step
   let aR = -0.72 + Math.sin(ph) * 0.16 * A + br, fR = -0.95, yR = -0.1, tilt = 0.1 + Math.sin(ph + 0.6) * 0.13 * A, aL = -0.2 - Math.sin(ph) * 0.42 * A, fL = -0.5, yL = 0.12;
@@ -15,7 +16,7 @@ function poseWizard(h, dt) {
     else { const s = h.combo ? -1 : 1; aR = lerp(aR, -1.0, w); tilt = lerp(tilt, -0.45, w); yR = lerp(yR, -0.55 * s, w); aL = lerp(aL, -1.3, w); fL = lerp(fL, -0.6, w); aR = lerp(aR, -1.45, k); fR = lerp(fR, -0.2, k); tilt = lerp(tilt, 1.12, k); yR = lerp(yR, 0.25 * s, k); B.spine.rotation.y = lerp(0, 0.35 * s, k); B.spine.rotation.x += 0.18 * k; }
     if (r > 0) { aR = lerp(aR, -0.72, r); fR = lerp(fR, -0.95, r); tilt = lerp(tilt, 0.1, r); yR = lerp(yR, -0.1, r); aL = lerp(aL, -0.2, r); yL = lerp(yL, 0.12, r); B.spine.rotation.y *= 1 - r; } B.legL.rotation.x = lerp(B.legL.rotation.x, -0.4, 0.5 * (1 - r)); B.legR.rotation.x = lerp(B.legR.rotation.x, 0.35, 0.5 * (1 - r));
   } else if (h.state === 'roll') { // a low gust-driven dash, robe and hat streaming
-    const c = Math.sin(clamp(h.t / 0.4, 0, 1) * Math.PI); B.hips.position.y = 0.72 - 0.24 * c; B.hips.rotation.x = 0.62 * c; B.spine.rotation.x = 0.45 * c; B.head.rotation.x = -0.6 * c; B.hat2.rotation.x = -0.9 * c; B.legL.rotation.x = 0.7 * c; B.legR.rotation.x = -0.9 * c; B.shinL.rotation.x = 0.9 * c; B.shinR.rotation.x = 1.2 * c; aL = 0.9 * c; tilt = 0.9 * c; if (fx() < 0.7) part(PK.puff, h.x, 0.3 + fx() * 0.7, h.z, 0, 0.2, 0, 0.35, 0.08, ...(ice ? [0.3, 0.6, 1.1] : [1.2, 0.45, 0.12]));
+    const c = Math.sin(clamp(h.t / 0.4, 0, 1) * Math.PI); B.hips.position.y = 0.72 - 0.24 * c; B.hips.rotation.x = 0.62 * c; B.spine.rotation.x = 0.45 * c; B.head.rotation.x = -0.6 * c; B.hat2.rotation.x = -0.9 * c; B.legL.rotation.x = 0.7 * c; B.legR.rotation.x = -0.9 * c; B.shinL.rotation.x = 0.9 * c; B.shinR.rotation.x = 1.2 * c; aL = 0.9 * c; tilt = 0.9 * c; if (fx() < 0.7) part(PK.puff, rx, 0.3 + fx() * 0.7, rz, 0, 0.2, 0, 0.35, 0.08, ...(ice ? [0.3, 0.6, 1.1] : [1.2, 0.45, 0.12]));
   } else if (h.state === 'hurt') { const k = Math.sin(clamp(h.t / 0.3, 0, 1) * Math.PI); B.spine.rotation.x -= 0.6 * k; B.head.rotation.x -= 0.3 * k; aR -= 0.4 * k; aL -= 0.8 * k; tilt -= 0.3 * k; }
   else if (h.state === 'drink') { const k = Math.sin(clamp(h.t / 0.72, 0, 1) * Math.PI); aL = lerp(aL, -1.75, k); fL = lerp(fL, -1.7, k); yL = -0.35 * k; B.head.rotation.x -= 0.45 * k; }
   else if (!up(h)) { const k = smooth(0.05, 0.75, h.t) * (1 - h.rev * 0.45); B.hips.rotation.set(-1.48 * k, 0, 0.25 * k); B.hips.position.y = lerp(0.72, 0.17, k * k); aR = lerp(aR, -0.3, k); yR = -1.0 * k; fR = lerp(fR, -0.1, k); tilt = lerp(tilt, 1.45, k); aL = lerp(aL, -0.5, k); yL = 0.9 * k; B.legL.rotation.x = 0.25 * k; B.legR.rotation.x = -0.1 * k; }
@@ -25,8 +26,10 @@ function poseWizard(h, dt) {
   h.rig.u.uFlash.value = h.flash * 0.75; const bl = h.inv > 0 && h.state !== 'roll' && up(h) && Math.floor(T * 18) % 2; h.rig.u.uRim.value = 0.42 + (bl ? 1.6 : 0); h.rig.u.uGlowC.value.set(...(ice ? [0.5, 1.25, 2.6] : [2.2, 0.9, 0.2])).multiplyScalar(h.dim * (1 + h.flare * 0.8));
   mesh.updateMatrixWorld(true); h.tip.set(0, 0, 1.08).applyMatrix4(B.staff.matrixWorld);
 }
-function poseMon(m, dt) {
-  const B = m.rig.B, mesh = m.rig.mesh, u = m.rig.u, T = U.uTime.value; u.uFlash.value = m.flash; const rise = m.rise > 0 ? 1 - m.rise / 0.8 : 1; mesh.position.set(m.x, m.air + (rise < 1 ? (rise - 1) * 1.5 * m.scale : 0), m.z); mesh.rotation.y = m.a; if (m.frz > 0) { u.uTintC.value.set(0.6, 0.95, 1.7); u.uRim.value = 1.5; return; } if (m.slow > 0) u.uTintC.value.set(0.82, 0.98, 1.3); else u.uTintC.value.set(1, 1, 1); m.amt = damp(m.amt, clamp(m.spd / (m.kind === 'rat' ? 3 : 1.6), 0, 1.2), 12, dt);
+function poseMon(m, dt, al = 1) {
+  const B = m.rig.B, mesh = m.rig.mesh, u = m.rig.u, T = U.uTime.value; u.uFlash.value = m.flash; const rise = m.rise > 0 ? 1 - m.rise / 0.8 : 1;
+  const rx = lerp(m.px ?? m.x, m.x, al), ry = lerp(m.py ?? m.air, m.air, al), rz = lerp(m.pz ?? m.z, m.z, al), ra = (m.pa ?? m.a) + angDiff(m.pa ?? m.a, m.a) * al;
+  mesh.position.set(rx, ry + (rise < 1 ? (rise - 1) * 1.5 * m.scale : 0), rz); mesh.rotation.y = ra; if (m.frz > 0) { u.uTintC.value.set(0.6, 0.95, 1.7); u.uRim.value = 1.5; return; } if (m.slow > 0) u.uTintC.value.set(0.82, 0.98, 1.3); else u.uTintC.value.set(1, 1, 1); m.amt = damp(m.amt, clamp(m.spd / (m.kind === 'rat' ? 3 : 1.6), 0, 1.2), 12, dt);
   if (m.kind === 'skel' || m.kind === 'warden') {
     m.ph += m.spd * dt * (m.boss ? 2.0 : 3.3); const A = m.amt, ph = m.ph; legs(B, ph, A, 0.8, 0.62); B.hips.position.y = 0.75 + Math.abs(Math.sin(ph)) * 0.035 * A; const jit = Math.sin(T * 13 + m.x * 5) * 0.012; rot(B.spine, 0.12 + jit, Math.sin(ph) * 0.14 * A, 0); rot(B.head, 0.02, Math.sin(T * 1.3 + m.z) * 0.12, Math.sin(ph) * 0.06); rot(B.jaw, 0.1 + 0.1 * Math.max(0, Math.sin(T * 9 + m.x)));
     let aR = -0.45 + Math.sin(ph) * 0.3 * A, fR = -0.7, yR = -0.15, sw = 0.1, aL = -0.35 - Math.sin(ph) * 0.3 * A, fL = -0.8, yL = 0.1; if (m.guard || m.blockT > 0) { aL = -0.95; fL = -0.75; yL = -0.55; B.spine.rotation.y = 0.3; if (m.blockT > 0) { aL -= 0.35; B.spine.rotation.x -= 0.18; } }

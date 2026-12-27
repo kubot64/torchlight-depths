@@ -22,12 +22,13 @@ const Hud = window.Hud = (() => {
     draw(touch) {
       const h = lead, bossM = mons.find(m => m.boss && m.awake && !m.dead), card = Game.phase === 'dead' && Game.phaseT > 1.5, ti = Game.title > 0 ? clamp(Math.min(Game.title * 2, (2.4 - Game.title) * 3), 0, 1) : 0, ma = Game.msgT > 0 ? clamp(Game.msgT * 2.5, 0, 1) : 0, inHub = !!(L && L.hub && Game.phase === 'play');
       const hKey = inHub ? [Math.round(view.focus.x * 8), Math.round(view.focus.z * 8), Math.floor(L.t * 4)].join() : '';
-      const key = [party.map(q => [q.hp, q.maxHp, q.state === 'down']).join(), lead.id, Game.mode, h.potions, h.key, Game.gold, Game.depth, Game.dungeon, Game.phase, Game.slain, card, ti.toFixed(1), Game.msg, ma.toFixed(1), bossM ? (bossM.hp / bossM.maxHp).toFixed(2) + bossM.kind : '', hKey, touch ? touch.key : '', W, H].join(); if (key === last) return; last = key;
+      const key = [party.map(q => [q.hp, q.maxHp, q.state === 'down']).join(), lead.id, Game.mode, h.potions, h.key, Game.gold, Game.depth, Game.dungeon, Game.phase, Game.slain, Game.fps, card, ti.toFixed(1), Game.msg, ma.toFixed(1), bossM ? (bossM.hp / bossM.maxHp).toFixed(2) + bossM.kind : '', hKey, touch ? touch.key : '', W, H].join(); if (key === last) return; last = key;
       cx.clearRect(0, 0, W, H); const k = S, m = k * 5, narrow = W < H; let y = m; party.forEach((q, r) => { const yy = m + r * 10 * k; sprite(cx, 'hat', m, yy, k, 1, up(q) ? HAT[r] : GREY); if (Game.mode === 'player' && q === lead) { cx.fillStyle = '#f3c65a'; cx.fillRect(m - 3 * k, yy + 2 * k, k, 4 * k); cx.fillRect(m - 2 * k, yy + 3 * k, k, 2 * k); } for (let i = 0; i < Math.ceil(q.maxHp / 2); i++) sprite(cx, 'heart', m + 12 * k + i * 10 * k, yy, k, clamp((q.hp - i * 2) / 2, 0, 1)); }); y = m + 21 * k;
       for (let i = 0; i < h.potions; i++) sprite(cx, 'potion', m + i * 8 * k, y, k); if (h.key) sprite(cx, 'key', m + h.potions * 8 * k + 2 * k, y + 2 * k, k);
       const depthTxt = Game.hub ? 'HUB' : Game.maxDepth ? Game.depth + '/' + Game.maxDepth : String(Game.depth);
       const depthCol = Game.hub || Game.maxDepth ? '#f3c65a' : '#cbb8f2';
       const row = (s, v, yy, col) => { const t = String(v), w = width(t, k); text(cx, t, W - m - w, yy, k, col); sprite(cx, s, W - m - w - 11 * k, yy - (SP[s].length > 7 ? k / 2 | 0 : 0), k); }; row('coin', Game.gold, m, '#f3c65a'); row('stair', depthTxt, m + 11 * k, depthCol); row('skull', Game.slain, m + 22 * k, '#d9ceb4');
+      { const fk = Math.max(1, Math.round(k * 0.6)), ft = Game.fps + ' FPS', fw = width(ft, fk), fc = Game.fps >= 55 ? '#8fc982' : Game.fps >= 38 ? '#f0b63c' : '#e06c55'; text(cx, ft, W - m - fw, m + 33 * k, fk, fc, 0.85); }
       if (inHub && L.portals) {
         const pk = Math.max(1, Math.round(k * 0.72)), bob = Math.round(Math.sin(L.t * 3.4) * pk * 1.4);
         for (const P of L.portals) {

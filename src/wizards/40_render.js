@@ -80,9 +80,11 @@ const matFloor = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'f
 const dynMat = (o = {}) => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'dyn', o);
 const matProxy = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
+const isMobile = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
 // the hero's torch: the one light with real moving shadows
 const torchLight = new THREE.PointLight(0xffffff, 6.6, 11, 1.45); torchLight.color.setRGB(1.0, 0.47, 0.155);
-torchLight.castShadow = true; torchLight.shadow.mapSize.set(512, 512); torchLight.shadow.camera.near = 0.15; torchLight.shadow.camera.far = 14; torchLight.shadow.bias = -0.004; torchLight.shadow.normalBias = 0.03; torchLight.shadow.radius = 1.6;
+torchLight.castShadow = true; torchLight.shadow.mapSize.set(isMobile ? 256 : 512, isMobile ? 256 : 512); torchLight.shadow.camera.near = 0.15; torchLight.shadow.camera.far = 14; torchLight.shadow.bias = -0.004; torchLight.shadow.normalBias = 0.03; torchLight.shadow.radius = isMobile ? 1.2 : 1.6;
+if (isMobile) renderer.shadowMap.autoUpdate = false;
 scene.add(torchLight);
 // the ice staff, and the light that flying and bursting spells throw on the walls: no shadows, so they stay cheap
 const iceLight = new THREE.PointLight(0xffffff, 4, 7.5, 1.4), spellFire = new THREE.PointLight(0xffffff, 0, 7.5, 1.2), spellIce = new THREE.PointLight(0xffffff, 0, 7, 1.2), spellHex = new THREE.PointLight(0xffffff, 0, 6.8, 1.3);
@@ -92,17 +94,17 @@ iceLight.color.setRGB(0.22, 0.52, 1.0); spellFire.color.setRGB(1.0, 0.45, 0.12);
 let rt = null;
 const quadScene = new THREE.Scene(), quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const postMat = new THREE.ShaderMaterial({
-  uniforms: { tC: { value: null }, tD: { value: null }, uRes: { value: new THREE.Vector2() }, uSub: { value: view.sub }, uTime: U.uTime, uFade: { value: 1 }, uHurt: { value: 0 }, uFoc: { value: 0.5 }, uDK: { value: 1 }, uCool: { value: 0 } },
+  uniforms: { tC: { value: null }, tD: { value: null }, uRes: { value: new THREE.Vector2() }, uSub: { value: view.sub }, uTime: U.uTime, uFade: { value: 1 }, uHurt: { value: 0 }, uFoc: { value: 0.5 }, uDK: { value: 1 }, uCool: { value: 0 }, uDof: { value: isMobile ? 0.55 : 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-  fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tC,tD; uniform vec2 uRes,uSub; uniform float uTime,uFade,uHurt,uFoc,uDK,uCool;
+  fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tC,tD; uniform vec2 uRes,uSub; uniform float uTime,uFade,uHurt,uFoc,uDK,uCool,uDof;
 float b2(vec2 a){ a=floor(a); return fract(a.x/2.+a.y*a.y*.75); }
 float b8(vec2 a){ return ((b2(.25*a)*.25+b2(.5*a))*.25+b2(a)); }
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 vec3 tone(vec3 c){ c*=.8; vec3 t=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.); t=pow(t,vec3(1./2.12)); return mix(t,t*t*(3.-2.*t),.3); }
 float coc(vec2 uv){ float d=texture2D(tD,uv).r; float band=abs(uv.y-.5)*2.; return smoothstep(.66,1.12,band*.82+min(.5,abs(d-uFoc)*uDK)*.36); }
 void main(){
-  vec2 uv=vUv+uSub; vec3 c=texture2D(tC,uv).rgb; float k=coc(uv);
-  if(k>.01){ float w=1., rad=k*uRes.y*.0125; vec3 s=c; float a=hash(floor(uv*uRes))*.6; for(int i=1;i<=18;i++){ float r=sqrt(float(i)/18.)*rad; a+=2.39996; vec2 q=uv+vec2(cos(a),sin(a))*r/uRes; float g=smoothstep(0.,.25,coc(q))+.02; s+=min(texture2D(tC,q).rgb,vec3(4.))*g; w+=g; } c=s/w; }
+  vec2 uv=vUv+uSub; vec3 c=texture2D(tC,uv).rgb;
+  if(uDof>.01){ float k=coc(uv)*uDof; if(k>.02){ float w=1., rad=k*uRes.y*.011; vec3 s=c; float a=hash(floor(uv*uRes))*6.283; for(int i=1;i<=8;i++){ float r=sqrt(float(i)/8.)*rad; a+=2.39996; vec2 q=uv+vec2(cos(a),sin(a))*r/uRes; float g=smoothstep(0.,.25,coc(q))+.02; s+=min(texture2D(tC,q).rgb,vec3(4.))*g; w+=g; } c=s/w; } }
   c=tone(c);
   float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.16); c=mix(c,c*vec3(.93,.98,1.07),(1.-smoothstep(.05,.4,l))*(.6+uCool));
   vec2 v=(vUv-.5)*vec2(1.,.92); c*=1.-smoothstep(.36,.86,length(v)*1.12)*.62;
@@ -117,7 +119,7 @@ function resize() {
   const W = Math.max(1, window.innerWidth), H = Math.max(1, window.innerHeight), asp = W / H;
   // the hero stays about a tenth of the picture; a narrow window pulls back until a room fits
   view.h = clamp(11.2 / asp, 15.2, 21.5); view.w = view.h * asp;
-  const target = clamp(H / 2, 430, 620) * view.scale; view.lh = Math.round(target); view.lw = Math.max(2, Math.round(target * asp));
+  const target = clamp(H / 2, isMobile ? 340 : 430, isMobile ? 480 : 620) * view.scale; view.lh = Math.round(target); view.lw = Math.max(2, Math.round(target * asp));
   camera.left = -view.w / 2; camera.right = view.w / 2; camera.top = view.h / 2; camera.bottom = -view.h / 2; camera.updateProjectionMatrix();
   if (rt) { rt.depthTexture.dispose(); rt.dispose(); }
   rt = new THREE.WebGLRenderTarget(view.lw, view.lh, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(view.lw, view.lh) });
